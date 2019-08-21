@@ -87,7 +87,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     vector<double> limitVecY;
 
     //Fetch the TGraph2D storing limit information
-    TFile* mapFile = new TFile("LimitInterpolator.root","read");
+    TFile* mapFile = new TFile("data/LimitInterpolator.root","read");
     TGraph2D* map = (TGraph2D*)mapFile->Get("limitMap_ll_inclSyst_"+limitType);//->Clone();
 
     double delta = 999.;

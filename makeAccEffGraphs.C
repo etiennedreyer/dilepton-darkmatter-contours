@@ -19,7 +19,7 @@ void makeAccEffGraphs()
     mgFidXsec->SetName("mgFidXsec");
     mgWidth->SetName("mgWidth");
 
-    TString infilename = "merged_DM_"+medType+"_ee_gDM_1p0";
+    TString infilename = "data/merged_DM_"+medType+"_ee_gDM_1p0";
     if(isCouplingScan) infilename += "_mDM_10p0";
     TFile* file = new TFile("/Users/Ets/Documents/Stelzer/Dilepton/DarkMatter/DM_axial_ee_gDM_1p0/"+infilename+".root","read");
     if(!file) cout << "It's not there!" << endl;
