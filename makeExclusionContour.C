@@ -1,0 +1,169 @@
+#include <TStyle.h>
+#include "TROOT.h"
+
+vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString extension, bool doWidthOffset);
+
+void makeExclusionContour()
+{
+    ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
+    bool doWidthOffset = false;
+    ///////////////////////////////////////////////////
+
+    TString medType = "axial";
+    bool isCouplingScan = true;
+    TString limitType = "obs";
+
+    TCanvas l;
+    TString infilename = "makeAccEffGraphs_"+medType;
+    if(isCouplingScan) infilename += "_mDM_10p0";
+
+    TFile* xsecFile = new TFile(infilename+".root","read");
+    TMultiGraph* xsecMg = (TMultiGraph*)xsecFile->Get("mgFidXsec")->Clone();
+
+    TFile* widthFile = new TFile(infilename+".root","read");
+    TMultiGraph* widthMg = (TMultiGraph*)widthFile->Get("mgWidth")->Clone();
+
+    vector<double> massDM_excl;
+    vector<double> massZp_excl;
+    vector<double> temp;
+
+    for(int i=0; i<xsecMg->GetListOfGraphs()->GetEntries(); i++)
+    {
+        if(((TGraph*)(xsecMg->GetListOfGraphs()->At(i)))->GetN()<1)
+        {
+            cout << "graph "  << ((TGraph*)(xsecMg->GetListOfGraphs()->At(i)))->GetName() << " is empty!" << endl;
+            continue;
+        }
+
+        TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";
+
+        temp = GetCrossing((TGraph*)(xsecMg->GetListOfGraphs()->At(i)), (TGraph*)(widthMg->GetListOfGraphs()->At(i)), medType, limitType, extension, doWidthOffset);
+        massZp_excl.push_back(temp[0]);
+        massDM_excl.push_back(temp[1]);
+    }
+
+    TGraph* graph_excl = new TGraph(massDM_excl.size(),&massZp_excl[0],&massDM_excl[0]);
+    graph_excl->SetName("upper_limit");
+    TCanvas* c = new TCanvas("can_excl","can_excl",800,600);
+    if(!isCouplingScan)
+    {
+        graph_excl->GetXaxis()->SetLimits(0,4.1);
+        graph_excl->GetYaxis()->SetRangeUser(0,1.6);
+    }
+    else
+    {
+        graph_excl->GetXaxis()->SetLimits(0.05,5.5);
+        graph_excl->GetYaxis()->SetRangeUser(0.005,0.105);
+    }
+    graph_excl->Draw("APL");
+
+    TGraph* graph_excl_old = 0;
+
+    if(!isCouplingScan && limitType=="obs")
+    {
+        TFile* oldFile = new TFile("dilepton_dm_obsLimits_dec17_scenario_A2.root","read");
+        graph_excl_old = (TGraph*)oldFile->Get("lower_limit")->Clone();
+        graph_excl_old->Draw("PL same");
+    }
+
+    TString outfilename = doWidthOffset ? "makeExclusionContour_"+medType+"_doWidthOffset" : isCouplingScan ? "makeExclusionContour_"+medType+"_mDM_10p0"+"_"+limitType : "makeExclusionContour_"+medType+"_"+limitType;
+
+    TFile* outFile = new TFile(outfilename+".root","recreate");
+    c->Write();
+    graph_excl->Write();
+    if(graph_excl_old) graph_excl_old->Write();
+    outFile->Close();
+}
+
+vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString extension, bool doWidthOffset)
+{
+    ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
+    double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
+    ///////////////////////////////////////////////////
+
+    vector<double> crossing = {-999,-999,-999};
+
+    vector<double> limitVecX;
+    vector<double> limitVecY;
+
+    //Fetch the TGraph2D storing limit information
+    TFile* mapFile = new TFile("LimitInterpolator.root","read");
+    TGraph2D* map = (TGraph2D*)mapFile->Get("limitMap_ll_inclSyst_"+limitType);//->Clone();
+
+    double delta = 999.;
+    double dy = 999;
+
+    double xMin = xsecGraph->GetX()[0];
+    double xMax = xsecGraph->GetX()[xsecGraph->GetN()-1];
+    int nSteps  = 50000.;
+
+    for(double x=xMin; x<=xMax; x+=((xMax-xMin)/nSteps))
+    {
+        double y = xsecGraph->Eval(x);
+
+        double limit = map->Interpolate(1000.*x, !doWidthOffset ? widthGraph->Eval(x) : widthGraph->Eval(x)*(1+percentWidthOffset/100.));
+        if(limit<1e-6) cout << "Limit interpolation failed!" << endl;
+        limitVecX.push_back(x);
+        limitVecY.push_back(limit);
+
+        double dy_prev = dy;
+        dy = y - limit;
+
+        if(dy*dy_prev < 0 && delta > 900) //Take the first crossing (where difference flips sign)
+        {
+            delta  = TMath::Abs(dy);
+            crossing[0] = x;
+            crossing[1] = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+            crossing[2] = xsecGraph->Eval(x);
+        }
+    }
+
+    //Sanity-checking plots!//
+    TGraph* limitGraph = new TGraph(limitVecX.size(),&limitVecX[0],&limitVecY[0]);
+    limitGraph->SetLineColor(kRed);
+    limitGraph->SetTitle("Obs dilepton limit, 139 fb^{-1}");
+    vector<double> crossingX = {crossing[0]};
+    vector<double> crossingY = {crossing[2]};
+    TGraph* crossingGraph = new TGraph(1,&crossingX[0],&crossingY[0]);
+    crossingGraph->SetMarkerStyle(29);
+    crossingGraph->SetMarkerSize(2);
+    crossingGraph->SetMarkerColor(kGreen);
+    TString tag = xsecGraph->GetName();
+    TCanvas* c = new TCanvas("can_"+tag,"can_"+tag,800,600);
+    //gPad->SetLogy();
+    //xsecGraph->Draw("ALP");
+    xsecGraph->SetLineWidth(1.);
+    xsecGraph->SetLineColor(kBlack);
+    xsecGraph->SetMarkerStyle(20);
+    xsecGraph->SetMarkerSize(1);
+    xsecGraph->SetTitle(medType + " Z'_{DM} (m_{#chi} = " + TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")) + " TeV)");
+    xsecGraph->GetXaxis()->SetTitle("m_{Z'_{DM}} [TeV]");
+    xsecGraph->GetXaxis()->SetLimits(medType=="axial" ? 3 : 0.3 ,medType=="axial" ? 4.5 : 2.5);
+    xsecGraph->GetHistogram()->SetMinimum(0.01);
+    xsecGraph->GetHistogram()->SetMaximum(medType=="axial" ? 0.1 : 5);
+    xsecGraph->GetYaxis()->SetTitle("#sigma_{fid} x B [fb]");
+    xsecGraph->GetYaxis()->SetRangeUser(0.01,medType=="axial" ? 0.1 : 5);
+    //xsecGraph->GetYaxis()->SetRangeUser(0.01,10.);
+    TLegend l(0.5,0.6,0.85,0.85);
+    l.SetLineWidth(0);
+    l.AddEntry(xsecGraph,xsecGraph->GetTitle());
+    l.AddEntry(limitGraph);
+    xsecGraph->SetTitle("");
+    xsecGraph->Draw("ALP");
+    limitGraph->Draw("L same");
+    crossingGraph->Draw("same P");
+    l.Draw("same");
+    //TString extension = TString(xsecGraph->GetName()).Contains("0p00") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
+    //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
+    cout << TString(xsecGraph->GetName()) << ": " << extension << endl;
+    if(!doWidthOffset) c->Print("can_graphFidXsec_sanityCheck_"+medType+extension,"pdf");
+    //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
+    //////////////////////////
+
+    cout << "Found crossing at (massZp,massDM,xsec) = (" <<  crossing[0] << ", " << crossing[1] << ", " << crossing[2] << ") with delta = " << delta << endl;
+
+    //cout << "Could NOT find crossing for " << xsecGraph->GetName() << "!" << endl;
+
+    mapFile->Close();
+    return crossing;
+}
