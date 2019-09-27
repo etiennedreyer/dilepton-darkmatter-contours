@@ -3,19 +3,22 @@
 
 vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
-void makeExclusionContour()
+
+void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString)
 {
+    TString medType   = medTypeString;  //"axial" or "vector"
+    TString plotType  = plotTypeString; //"massmass" or "couplingmass"
+    TString limitType = limitTypeString; //"obs" or "exp"
+    bool isCouplingScan = (plotType=="couplingmass");
+
+    TString infilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
+    if(isCouplingScan) infilename += "_mDM_10p0";
+
     ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
     bool doWidthOffset = false;
     ///////////////////////////////////////////////////
 
-    TString medType = "axial";
-    bool isCouplingScan = true;
-    TString limitType = "exp";
-
     TCanvas l;
-    TString infilename = "makeAccEffGraphs_"+medType;
-    if(isCouplingScan) infilename += "_mDM_10p0";
 
     TFile* xsecFile = new TFile(infilename+".root","read");
     TMultiGraph* xsecMg = (TMultiGraph*)xsecFile->Get("mgFidXsec")->Clone();
@@ -81,6 +84,8 @@ void makeExclusionContour()
     graph_excl->Write();
     if(graph_excl_old) graph_excl_old->Write();
     outFile->Close();
+
+    exit(0);
 }
 
 vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString extension, bool isCouplingScan, bool doWidthOffset)
