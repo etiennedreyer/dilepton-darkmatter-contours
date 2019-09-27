@@ -48,7 +48,7 @@ void makeAccEffGraphs()
 
             TString yVar = isCouplingScan ? "gl" : "massDM";
 
-            TString binning = isCouplingScan ? "(4850,0.150.,5.,101,0.0005,0.1005)" : "(4850,0.150.,5.,340,0,1.7)";//"(350,2.,5.5,340,0,1.7)";
+            TString binning = isCouplingScan ? "(4850,0.150.,5.,1000,0.0001,0.1001)" : "(4850,0.150.,5.,340,0,1.7)";//"(350,2.,5.5,340,0,1.7)";
 
             tuple->Draw(yVar+":mass>>hWidth"+binning,"100*width/(mass*1000.)","goff");
             tuple->Draw(yVar+":mass>>hXsec"+binning,"xsec*1000.","goff");
@@ -112,14 +112,14 @@ void makeAccEffGraphs()
 		TGraph* graphFidXsec = new TGraph(masses.size(),&masses[0],&fidXsec[0]);
 		TGraph* graphWidth = new TGraph(masses.size(),&masses[0],&width[0]);
 
-                TString massDMString = (TString::Format("%.3f",massDM)).ReplaceAll(".","p");
+                TString massDMString = (TString::Format("%.4f",massDM)).ReplaceAll(".","p");
 		graphAcc->SetName("graphAcc_"+massDMString);
 		graphXsec->SetName("graphXsec_"+massDMString);
 		graphFidXsec->SetName("graphFidXsec_"+massDMString);
 		graphWidth->SetName("graphWidth_"+massDMString);
 
                 TString graphTitle = "";
-                if(massDMString=="0p00" || massDMString=="1p60") graphTitle = "m_{#chi} = "+TString::Format("%.3f",massDM)+" TeV";
+                if(massDMString=="0p00" || massDMString=="1p60") graphTitle = "m_{#chi} = "+TString::Format("%.4f",massDM)+" TeV";
 
                 graphAcc->SetTitle(graphTitle);
                 graphXsec->SetTitle(graphTitle);
