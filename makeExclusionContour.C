@@ -1,7 +1,7 @@
 #include <TStyle.h>
 #include "TROOT.h"
 
-vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString extension, bool doWidthOffset);
+vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
 void makeExclusionContour()
 {
@@ -11,7 +11,7 @@ void makeExclusionContour()
 
     TString medType = "axial";
     bool isCouplingScan = true;
-    TString limitType = "obs";
+    TString limitType = "exp";
 
     TCanvas l;
     TString infilename = "makeAccEffGraphs_"+medType;
@@ -37,9 +37,17 @@ void makeExclusionContour()
 
         TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";
 
-        temp = GetCrossing((TGraph*)(xsecMg->GetListOfGraphs()->At(i)), (TGraph*)(widthMg->GetListOfGraphs()->At(i)), medType, limitType, extension, doWidthOffset);
-        massZp_excl.push_back(temp[0]);
-        massDM_excl.push_back(temp[1]);
+        temp = GetCrossing((TGraph*)(xsecMg->GetListOfGraphs()->At(i)), (TGraph*)(widthMg->GetListOfGraphs()->At(i)), medType, limitType, extension, isCouplingScan, doWidthOffset);
+
+        if(isCouplingScan && temp[0]<0.27)
+        {
+            cout << "You're below the edge of what can be covered by the limits!" << endl;
+        }
+        else
+        {
+            massZp_excl.push_back(temp[0]);
+            massDM_excl.push_back(temp[1]);
+        }
     }
 
     TGraph* graph_excl = new TGraph(massDM_excl.size(),&massZp_excl[0],&massDM_excl[0]);
@@ -75,7 +83,7 @@ void makeExclusionContour()
     outFile->Close();
 }
 
-vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString extension, bool doWidthOffset)
+vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString extension, bool isCouplingScan, bool doWidthOffset)
 {
     ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
     double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
@@ -136,14 +144,23 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     xsecGraph->SetLineColor(kBlack);
     xsecGraph->SetMarkerStyle(20);
     xsecGraph->SetMarkerSize(1);
-    xsecGraph->SetTitle(medType + " Z'_{DM} (m_{#chi} = " + TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")) + " TeV)");
     xsecGraph->GetXaxis()->SetTitle("m_{Z'_{DM}} [TeV]");
-    xsecGraph->GetXaxis()->SetLimits(medType=="axial" ? 3 : 0.3 ,medType=="axial" ? 4.5 : 2.5);
-    xsecGraph->GetHistogram()->SetMinimum(0.01);
-    xsecGraph->GetHistogram()->SetMaximum(medType=="axial" ? 0.1 : 5);
+    if(!isCouplingScan)
+    {
+        xsecGraph->SetTitle(medType + " Z'_{DM} (m_{#chi} = " + TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")) + " TeV)");
+        xsecGraph->GetXaxis()->SetLimits(medType=="axial" ? 3 : 0.3 ,medType=="axial" ? 4.5 : 2.5);
+        xsecGraph->GetHistogram()->SetMinimum(0.01);
+        xsecGraph->GetHistogram()->SetMaximum(medType=="axial" ? 0.1 : 5);
+        xsecGraph->GetYaxis()->SetRangeUser(0.01,medType=="axial" ? 0.1 : 5);
+        //xsecGraph->GetYaxis()->SetRangeUser(0.01,10.);
+    }
+    else
+    {
+        xsecGraph->SetTitle(medType + " Z'_{DM} (g_{l} = " + TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")) + ")");
+        xsecGraph->GetYaxis()->SetRangeUser(0.01,10);
+        gPad->SetLogy();
+    }
     xsecGraph->GetYaxis()->SetTitle("#sigma_{fid} x B [fb]");
-    xsecGraph->GetYaxis()->SetRangeUser(0.01,medType=="axial" ? 0.1 : 5);
-    //xsecGraph->GetYaxis()->SetRangeUser(0.01,10.);
     TLegend l(0.5,0.6,0.85,0.85);
     l.SetLineWidth(0);
     l.AddEntry(xsecGraph,xsecGraph->GetTitle());
@@ -156,7 +173,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     //TString extension = TString(xsecGraph->GetName()).Contains("0p00") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     cout << TString(xsecGraph->GetName()) << ": " << extension << endl;
-    if(!doWidthOffset) c->Print("can_graphFidXsec_sanityCheck_"+medType+extension,"pdf");
+    if(!doWidthOffset) c->Print("can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+extension,"pdf");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
 
