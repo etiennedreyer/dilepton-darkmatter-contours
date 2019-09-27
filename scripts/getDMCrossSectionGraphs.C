@@ -6,7 +6,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
     TString outfilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
     if(isCouplingScan) outfilename += "_mDM_10p0";
-    TFile* outfile = new TFile(outfilename+".root","recreate");
+    TFile* outfile = new TFile("output/"+outfilename+".root","recreate");
 
     TNtupleD* outtuple = new TNtupleD("xsecTuple","xsecTuple","mass:width:massDM:xsec_truth:xsec_acc:acc");
 
@@ -20,9 +20,9 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     mgFidXsec->SetName("mgFidXsec");
     mgWidth->SetName("mgWidth");
 
-    TString infilename = "data/merged_DM_"+medType+"_ee_gDM_1p0";
+    TString infilename = "merged_DM_"+medType+"_ee_gDM_1p0";
     if(isCouplingScan) infilename += "_mDM_10p0";
-    TFile* file = new TFile(infilename+".root","read");
+    TFile* file = new TFile("data/"+infilename+".root","read");
     if(!file) cout << "It's not there!" << endl;
     TNtupleD* tuple = (TNtupleD*)file->Get("events")->Clone();
 

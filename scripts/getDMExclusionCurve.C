@@ -20,10 +20,10 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
 
     TCanvas l;
 
-    TFile* xsecFile = new TFile(infilename+".root","read");
+    TFile* xsecFile = new TFile("output/"+infilename+".root","read");
     TMultiGraph* xsecMg = (TMultiGraph*)xsecFile->Get("mgFidXsec")->Clone();
 
-    TFile* widthFile = new TFile(infilename+".root","read");
+    TFile* widthFile = new TFile("output/"+infilename+".root","read");
     TMultiGraph* widthMg = (TMultiGraph*)widthFile->Get("mgWidth")->Clone();
 
     vector<double> massDM_excl;
@@ -72,14 +72,16 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
 
     if(!isCouplingScan && limitType=="obs")
     {
-        TFile* oldFile = new TFile("dilepton_dm_obsLimits_dec17_scenario_A2.root","read");
+        TFile* oldFile = new TFile("data/dilepton_dm_obsLimits_dec17_scenario_A2.root","read");
         graph_excl_old = (TGraph*)oldFile->Get("lower_limit")->Clone();
         graph_excl_old->Draw("PL same");
     }
 
-    TString outfilename = doWidthOffset ? "makeExclusionContour_"+medType+"_doWidthOffset" : isCouplingScan ? "makeExclusionContour_"+medType+"_mDM_10p0"+"_"+limitType : "makeExclusionContour_"+medType+"_"+limitType;
+    TString outfilename = "DMExclusionCurve_"+medType+"_"+plotType+"_"+limitType;
 
-    TFile* outFile = new TFile(outfilename+".root","recreate");
+    if(doWidthOffset) outfilename += "_doWidthOffset";
+
+    TFile* outFile = new TFile("output/"+outfilename+".root","recreate");
     c->Write();
     graph_excl->Write();
     if(graph_excl_old) graph_excl_old->Write();
@@ -179,7 +181,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     //TString extension = TString(xsecGraph->GetName()).Contains("0p00") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     cout << TString(xsecGraph->GetName()) << ": " << extension << endl;
-    if(!doWidthOffset) c->Print("can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+extension,"pdf");
+    if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+extension,"pdf");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
 
