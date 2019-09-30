@@ -1,0 +1,28 @@
+file: /afs/cern.ch/user/e/edreyer/public/dileptondmcontours/output/DMExclusionCurve_axial_couplingmass_obs_CL90.root
+name: upper_limit
+logy: 1
+logx: 1
+moreLogLabelsx: 1
+moreLogLabelsy: 1
+noExponenty: 1
+title: Dilepton obs. limit, 139 fb^{-1} (90% CL)
+titley: g_{l}
+titlex: m_{Z'_{A}} [TeV]
+minx: 0.2
+maxx: 5.1
+miny: 0.0009
+maxy: 0.101
+linecolor: 38
+linestyle: 1
+atlas: Work in Progress
+atlasx: 0.2
+latex: Axial-vector mediator, Dirac DM
+latexx: 0.2
+latexy: 0.75
+sublatex: g_{q}=0.1, g_{#chi}=1, m_{#chi}=10 TeV
+sublatexx: 0.2
+sublatexy: 0.68
+legendminx: 0.2
+legendmaxx: 0.5
+legendminy: 0.5
+legendmaxy: 0.63
