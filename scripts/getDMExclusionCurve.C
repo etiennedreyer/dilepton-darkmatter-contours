@@ -1,14 +1,16 @@
 #include <TStyle.h>
 #include "TROOT.h"
 
-vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString extension, bool isCouplingScan, bool doWidthOffset);
+vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
 
-void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString)
+void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString, std::string CLTypeString)
 {
-    TString medType   = medTypeString;  //"axial" or "vector"
-    TString plotType  = plotTypeString; //"massmass" or "couplingmass"
+    TString medType   = medTypeString;   //"axial" or "vector"
+    TString plotType  = plotTypeString;  //"massmass" or "couplingmass"
     TString limitType = limitTypeString; //"obs" or "exp"
+    TString CLType    = CLTypeString;    //"95" or "90"
+    if(CLType=="") CLType="95";
     bool isCouplingScan = (plotType=="couplingmass");
 
     TString infilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
@@ -40,7 +42,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
 
         TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";
 
-        temp = GetCrossing((TGraph*)(xsecMg->GetListOfGraphs()->At(i)), (TGraph*)(widthMg->GetListOfGraphs()->At(i)), medType, limitType, extension, isCouplingScan, doWidthOffset);
+        temp = GetCrossing((TGraph*)(xsecMg->GetListOfGraphs()->At(i)), (TGraph*)(widthMg->GetListOfGraphs()->At(i)), medType, limitType, CLType, extension, isCouplingScan, doWidthOffset);
 
         if(isCouplingScan && temp[0]<0.27)
         {
@@ -77,7 +79,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
         graph_excl_old->Draw("PL same");
     }
 
-    TString outfilename = "DMExclusionCurve_"+medType+"_"+plotType+"_"+limitType;
+    TString outfilename = "DMExclusionCurve_"+medType+"_"+plotType+"_"+limitType+"_CL"+CLType;
 
     if(doWidthOffset) outfilename += "_doWidthOffset";
 
@@ -90,7 +92,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     exit(0);
 }
 
-vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString extension, bool isCouplingScan, bool doWidthOffset)
+vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset)
 {
     ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
     double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
@@ -102,8 +104,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     vector<double> limitVecY;
 
     //Fetch the TGraph2D storing limit information
-    TFile* mapFile = new TFile("data/LimitInterpolator.root","read");
-    //TFile* mapFile = new TFile("data/LimitInterpolator_CL90.root","read");
+    TFile* mapFile = new TFile("data/LimitInterpolator_CL"+CLType+".root","read");
     TGraph2D* map = (TGraph2D*)mapFile->Get("limitMap_ll_inclSyst_"+limitType);//->Clone();
 
     double delta = 999.;
@@ -181,7 +182,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     //TString extension = TString(xsecGraph->GetName()).Contains("0p00") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     cout << TString(xsecGraph->GetName()) << ": " << extension << endl;
-    if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+extension,"pdf");
+    if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
 
