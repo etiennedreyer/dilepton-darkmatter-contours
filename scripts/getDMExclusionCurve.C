@@ -14,7 +14,6 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     bool isCouplingScan = (plotType=="couplingmass");
 
     TString infilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
-    if(isCouplingScan) infilename += "_mDM_10p0";
 
     ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
     bool doWidthOffset = false;

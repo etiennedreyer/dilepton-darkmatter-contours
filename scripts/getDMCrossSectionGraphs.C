@@ -5,7 +5,6 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     bool isCouplingScan = (plotType=="couplingmass");
 
     TString outfilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
-    if(isCouplingScan) outfilename += "_mDM_10p0";
     TFile* outfile = new TFile("output/"+outfilename+".root","recreate");
 
     TNtupleD* outtuple = new TNtupleD("xsecTuple","xsecTuple","mass:width:massDM:xsec_truth:xsec_acc:acc");
