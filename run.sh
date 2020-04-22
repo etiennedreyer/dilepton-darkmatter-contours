@@ -9,7 +9,7 @@ plotType='massmass'
 limitType='obs'
 
 #root -l -b "scripts/getDMCrossSectionGraphs.C(\"${medType}\", \"${plotType}\")"
-#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
+root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
 #root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
 
 medType='vector'

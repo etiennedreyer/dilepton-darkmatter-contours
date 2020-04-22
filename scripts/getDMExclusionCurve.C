@@ -29,7 +29,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
 
     vector<double> massDM_excl;
     vector<double> massZp_excl;
-    vector<double> temp;
+    vector<double> crossVecX;
 
     for(int i=0; i<xsecMg->GetListOfGraphs()->GetEntries(); i++)
     {
@@ -39,18 +39,26 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
             continue;
         }
 
+        TGraph* xsecGraph = (TGraph*)(xsecMg->GetListOfGraphs()->At(i));
+        TGraph* widthGraph = (TGraph*)(widthMg->GetListOfGraphs()->At(i));
+
+        double massDM = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+
         TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";
 
-        temp = GetCrossing((TGraph*)(xsecMg->GetListOfGraphs()->At(i)), (TGraph*)(widthMg->GetListOfGraphs()->At(i)), medType, limitType, CLType, extension, isCouplingScan, doWidthOffset);
+        crossVecX = GetCrossing(xsecGraph, widthGraph, medType, limitType, CLType, extension, isCouplingScan, doWidthOffset);
 
-        if(isCouplingScan && temp[0]<0.27)
+        if(isCouplingScan && crossVecX[0]<0.27)
         {
             cout << "You're below the edge of what can be covered by the limits!" << endl;
         }
         else
         {
-            massZp_excl.push_back(temp[0]);
-            massDM_excl.push_back(temp[1]);
+            for(int i=0; i<crossVecX.size(); i++)
+            {
+                massZp_excl.push_back(crossVecX[i]);
+                massDM_excl.push_back(massDM);
+            }
         }
     }
 
@@ -99,8 +107,6 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
 
     double massDM = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
 
-    vector<double> crossing = {-999,-999,-999};
-
     vector<double> limitVecX;
     vector<double> limitVecY;
     vector<double> diffVecY;
@@ -118,6 +124,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     double xMax = xsecGraph->GetX()[xsecGraph->GetN()-1];
     int nSteps  = 50000.;
 
+    //Create a smoothly-sampled curve from the interpolated xsec limits
     for(double x=xMin; x<=xMax; x+=((xMax-xMin)/nSteps))
     {
         double y = xsecGraph->Eval(x);
@@ -127,10 +134,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
         limitVecX.push_back(x);
         limitVecY.push_back(limit);
 
-        double dy_prev = dy;
-        dy = y - limit;
-
-        diffVecY.push_back(dy);
+        diffVecY.push_back(y - limit);
     }
 
     TGraph* limitGraph = new TGraph(limitVecX.size(),&limitVecX[0],&limitVecY[0]);
@@ -138,9 +142,10 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     limitGraph->SetTitle("Obs dilepton limit, 139 fb^{-1}");
 
     TGraph* diffGraph = new TGraph(limitVecX.size(),&limitVecX[0],&diffVecY[0]);
-    limitGraph->SetLineColor(kBlack);
-    limitGraph->SetTitle("DM xsec - obs limit");
+    diffGraph->SetLineColor(kBlack);
+    diffGraph->SetTitle("DM xsec - obs limit");
 
+    //Extract intersections of DM xsec with limit
     for(int i=0; i < diffGraph->GetN() - 1; i++)
     {
         //Difference flips sign
@@ -159,9 +164,6 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
             cout << "Found crossing at (massZp,massDM,xsec) = (" <<  crossingX << ", " << massDM << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
         }
     }
-
-    //Temporary!
-    crossing = {crossVecX[0],massDM,crossVecY[0]};
 
     //Sanity-checking plots!//
     TGraph* crossingGraph = new TGraph(crossVecX.size(),&crossVecX[0],&crossVecY[0]);
@@ -202,9 +204,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     limitGraph->Draw("L same");
     crossingGraph->Draw("same P");
     l.Draw("same");
-    //TString extension = TString(xsecGraph->GetName()).Contains("0p00") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
-    cout << TString(xsecGraph->GetName()) << ": " << extension << endl;
     if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
@@ -212,5 +212,5 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     //cout << "Could NOT find crossing for " << xsecGraph->GetName() << "!" << endl;
 
     mapFile->Close();
-    return crossing;
+    return crossVecX;
 }
