@@ -97,10 +97,15 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
     ///////////////////////////////////////////////////
 
+    double massDM = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+
     vector<double> crossing = {-999,-999,-999};
 
     vector<double> limitVecX;
     vector<double> limitVecY;
+    vector<double> diffVecY;
+    vector<double> crossVecX;
+    vector<double> crossVecY;
 
     //Fetch the TGraph2D storing limit information
     TFile* mapFile = new TFile("data/LimitInterpolator_CL"+CLType+".root","read");
@@ -125,22 +130,41 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
         double dy_prev = dy;
         dy = y - limit;
 
-        if(dy*dy_prev < 0 && delta > 900) //Take the first crossing (where difference flips sign)
-        {
-            delta  = TMath::Abs(dy);
-            crossing[0] = x;
-            crossing[1] = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
-            crossing[2] = xsecGraph->Eval(x);
-        }
+        diffVecY.push_back(dy);
     }
 
-    //Sanity-checking plots!//
     TGraph* limitGraph = new TGraph(limitVecX.size(),&limitVecX[0],&limitVecY[0]);
     limitGraph->SetLineColor(kRed);
     limitGraph->SetTitle("Obs dilepton limit, 139 fb^{-1}");
-    vector<double> crossingX = {crossing[0]};
-    vector<double> crossingY = {crossing[2]};
-    TGraph* crossingGraph = new TGraph(1,&crossingX[0],&crossingY[0]);
+
+    TGraph* diffGraph = new TGraph(limitVecX.size(),&limitVecX[0],&diffVecY[0]);
+    limitGraph->SetLineColor(kBlack);
+    limitGraph->SetTitle("DM xsec - obs limit");
+
+    for(int i=0; i < diffGraph->GetN() - 1; i++)
+    {
+        //Difference flips sign
+        bool isupcross = (diffGraph->GetY()[i] > 0) && (diffGraph->GetY()[i+1] < 0);
+        bool isdncross = (diffGraph->GetY()[i] < 0) && (diffGraph->GetY()[i+1] > 0);
+
+        if(isupcross || isdncross)
+        {
+            //Push back coords of crossing point
+            double crossingX = (diffGraph->GetX()[i]  + diffGraph->GetX()[i+1] )/2.;
+            double crossingY = limitGraph->Eval(crossingX);
+
+            crossVecX.push_back(crossingX);
+            crossVecY.push_back(crossingY);
+
+            cout << "Found crossing at (massZp,massDM,xsec) = (" <<  crossingX << ", " << massDM << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
+        }
+    }
+
+    //Temporary!
+    crossing = {crossVecX[0],massDM,crossVecY[0]};
+
+    //Sanity-checking plots!//
+    TGraph* crossingGraph = new TGraph(crossVecX.size(),&crossVecX[0],&crossVecY[0]);
     crossingGraph->SetMarkerStyle(29);
     crossingGraph->SetMarkerSize(2);
     crossingGraph->SetMarkerColor(kGreen);
@@ -184,8 +208,6 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
-
-    cout << "Found crossing at (massZp,massDM,xsec) = (" <<  crossing[0] << ", " << crossing[1] << ", " << crossing[2] << ") with delta = " << delta << endl;
 
     //cout << "Could NOT find crossing for " << xsecGraph->GetName() << "!" << endl;
 
