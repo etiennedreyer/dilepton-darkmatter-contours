@@ -3,7 +3,7 @@
 
 vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
-vector<vector<double>> SortPairs(vector<double>,vector<double>);
+vector<vector<double>> SortPairs(vector<double>,vector<double>,double);
 
 void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString, std::string CLTypeString)
 {
@@ -64,7 +64,8 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     }
 
     //When there are more than one crossing per DM mass the graph gets all muddled up. It needs to be re-sorted
-    vector<vector<double>> sortedPairs = SortPairs(massZp_excl,massDM_excl);
+    double skew = (medType=="vector") ? 25. : 1.;
+    vector<vector<double>> sortedPairs = SortPairs(massZp_excl,massDM_excl,skew);
 
     massZp_excl = sortedPairs[0];
     massDM_excl = sortedPairs[1];
@@ -222,10 +223,8 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     return crossVecX;
 }
 
-vector<vector<double>> SortPairs(vector<double> x, vector<double> y)
+vector<vector<double>> SortPairs(vector<double> x, vector<double> y, double skew)
 {
-    double skew = 25.; //The amount by which to stretch measurements of distance in x-direction
-
     int round = 0;
 
     while(round < x.size())
@@ -233,46 +232,32 @@ vector<vector<double>> SortPairs(vector<double> x, vector<double> y)
         int    i_min = round;
         double x_min = x[round];
         double y_min = y[round];
-
-        double dx_min = (round == 0) ? -1. : x[round] - x[round-1];
-        double dy_min = (round == 0) ? -1. : y[round] - y[round-1];
-        double dr_min = (round == 0) ? -999. : TMath::Sqrt(pow((x[round] - x[round-1])*skew,2) + pow(y[round] - y[round-1],2));
-
-        bool wasHorizontal = (round < 2) ? false : TMath::Abs(y[round-1] - y[round-2]) < 0.00001;
-        bool wasVertical   = (round < 2) ? false : TMath::Abs(x[round-1] - x[round-2]) < 0.005;
+        double dr_min = 1e9;
 
         for(int i=round; i<x.size(); i++)
         {
-            double dx = (round == 0) ? -1. : x[i] - x[round-1];
-            double dy = (round == 0) ? -1. : y[i] - y[round-1];
-            double dr = (round == 0) ? -1. : TMath::Sqrt(pow(dx*skew,2) + pow(dy,2));
+            double dx = (round == 0) ? x[i] : x[i] - x[round-1];
+            double dy = (round == 0) ? y[i] : y[i] - y[round-1];
+            double dr = TMath::Sqrt(pow(dx*skew,2) + pow(dy,2));
+            //skew is the amount by which to stretch measurements of distance in x-direction. Must be tuned by trial and error to get desired ordering!
 
-            bool isCloserX = TMath::Abs(dx) < TMath::Abs(dx_min);
-            bool isCloserY = TMath::Abs(dy) < TMath::Abs(dy_min);
+            bool isSmallerY = (y[i] < y_min);
             bool isCloserR = dr < dr_min;
 
-            bool isHorizontal = (TMath::Abs(dy) < 0.00001);
-            bool isVertical   = (TMath::Abs(dx) < 0.005);
-
-            bool isSmallerX = (x[i] < x_min);
-
             bool isBetter = false;
-            if(round == 0) isBetter = isSmallerX && (y[i] < 0.01);
-            else           isBetter = (isCloserR);
+            if(round == 0) isBetter = isSmallerY && isCloserR;     //Ensures first point is in lower left corner
+            else           isBetter = (isCloserR);                 //Otherwise next point is just closest one (according to skewed mesurement).
 
-	    if(isBetter)
+	    if(isBetter) //Update best candidate for next point
 	    {
 		i_min =   i;
 		x_min = x[i];
 		y_min = y[i];
-
-                dx_min = dx;
-                dy_min = dy;
                 dr_min = dr;
             }          
         }
 
-        //Swap this element with the proper next element
+        //Swap this element with the decided next point
         x[i_min] = x[round];
         y[i_min] = y[round];
         x[round] = x_min;
