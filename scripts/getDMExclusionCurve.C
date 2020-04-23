@@ -224,38 +224,35 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
 
 vector<vector<double>> SortPairs(vector<double> x, vector<double> y)
 {
-    vector<double> x_sorted = x;
-    vector<double> y_sorted = y;
-
     int round = 0;
 
-    while(round < x_sorted.size())
+    while(round < x.size())
     {
         int    i_min = round;
-        double x_min = x_sorted[round];
-        double y_min = y_sorted[round];
+        double x_min = x[round];
+        double y_min = y[round];
 
-        for(int i=round; i<x_sorted.size(); i++)
+        for(int i=round; i<x.size(); i++)
         {
-            if(x_sorted[i] <= x_min)
+            if(x[i] <= x_min)
             {
                 i_min =   i;
-                x_min = x_sorted[i];
-                y_min = y_sorted[i];
+                x_min = x[i];
+                y_min = y[i];
             }
 
         }
 
-        x_sorted[i_min] = x_sorted[round];
-        y_sorted[i_min] = y_sorted[round];
-        x_sorted[round] = x_min;
-        y_sorted[round] = y_min;
+        x[i_min] = x[round];
+        y[i_min] = y[round];
+        x[round] = x_min;
+        y[round] = y_min;
 
         round++;
     }
 
     vector<vector<double>> sortedPairs;
-    sortedPairs.push_back(x_sorted);
-    sortedPairs.push_back(y_sorted);
+    sortedPairs.push_back(x);
+    sortedPairs.push_back(y);
     return sortedPairs;
 }
