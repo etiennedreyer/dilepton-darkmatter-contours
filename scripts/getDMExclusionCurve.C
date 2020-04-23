@@ -3,6 +3,7 @@
 
 vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
+vector<vector<double>> SortPairs(vector<double>,vector<double>);
 
 void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString, std::string CLTypeString)
 {
@@ -61,6 +62,12 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
             }
         }
     }
+
+    //When there are more than one crossing per DM mass the graph gets all muddled up. It needs to be re-sorted
+    vector<vector<double>> sortedPairs = SortPairs(massZp_excl,massDM_excl);
+
+    massZp_excl = sortedPairs[0];
+    massDM_excl = sortedPairs[1];
 
     TGraph* graph_excl = new TGraph(massDM_excl.size(),&massZp_excl[0],&massDM_excl[0]);
     graph_excl->SetName("upper_limit");
@@ -213,4 +220,42 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
 
     mapFile->Close();
     return crossVecX;
+}
+
+vector<vector<double>> SortPairs(vector<double> x, vector<double> y)
+{
+    vector<double> x_sorted = x;
+    vector<double> y_sorted = y;
+
+    int round = 0;
+
+    while(round < x_sorted.size())
+    {
+        int    i_min = round;
+        double x_min = x_sorted[round];
+        double y_min = y_sorted[round];
+
+        for(int i=round; i<x_sorted.size(); i++)
+        {
+            if(x_sorted[i] <= x_min)
+            {
+                i_min =   i;
+                x_min = x_sorted[i];
+                y_min = y_sorted[i];
+            }
+
+        }
+
+        x_sorted[i_min] = x_sorted[round];
+        y_sorted[i_min] = y_sorted[round];
+        x_sorted[round] = x_min;
+        y_sorted[round] = y_min;
+
+        round++;
+    }
+
+    vector<vector<double>> sortedPairs;
+    sortedPairs.push_back(x_sorted);
+    sortedPairs.push_back(y_sorted);
+    return sortedPairs;
 }
