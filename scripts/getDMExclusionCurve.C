@@ -3,7 +3,7 @@
 
 vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
-vector<vector<double>> SortPairs(vector<double>,vector<double>,double);
+vector<vector<double>> SortPairs(vector<double>,vector<double>,double,bool isCouplingScan=false);
 
 void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString, std::string CLTypeString)
 {
@@ -69,8 +69,8 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     }
 
     //When there are more than one crossing per DM mass the graph gets all muddled up. It needs to be re-sorted
-    double skew = (medType=="vector") ? 25. : 1.;
-    vector<vector<double>> sortedPairs = SortPairs(massZp_excl,massDM_excl,skew);
+    double skew = isCouplingScan ? 20. : (medType=="vector") ? 25. : 1.;
+    vector<vector<double>> sortedPairs = SortPairs(massZp_excl,massDM_excl,skew,isCouplingScan);
 
     massZp_excl = sortedPairs[0];
     massDM_excl = sortedPairs[1];
@@ -234,7 +234,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     return crossVecX;
 }
 
-vector<vector<double>> SortPairs(vector<double> x, vector<double> y, double skew)
+vector<vector<double>> SortPairs(vector<double> x, vector<double> y, double skew, bool isCouplingScan)
 {
     int round = 0;
 
@@ -252,12 +252,13 @@ vector<vector<double>> SortPairs(vector<double> x, vector<double> y, double skew
             double dr = TMath::Sqrt(pow(dx*skew,2) + pow(dy,2));
             //skew is the amount by which to stretch measurements of distance in x-direction. Must be tuned by trial and error to get desired ordering!
 
+            bool isSmallerX = (x[i] < x_min);
             bool isSmallerY = (y[i] < y_min);
             bool isCloserR = dr < dr_min;
 
             bool isBetter = false;
-            if(round == 0) isBetter = isSmallerY && isCloserR;     //Ensures first point is in lower left corner
-            else           isBetter = (isCloserR);                 //Otherwise next point is just closest one (according to skewed mesurement).
+            if(round == 0) isBetter = isCouplingScan ? isSmallerX && isCloserR : isSmallerY && isCloserR;     //Ensures first point is in lower left corner
+            else           isBetter = (isCloserR);                                                            //Otherwise next point is just closest one (according to skewed mesurement).
 
 	    if(isBetter) //Update best candidate for next point
 	    {
