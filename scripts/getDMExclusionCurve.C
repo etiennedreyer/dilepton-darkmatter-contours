@@ -3,6 +3,7 @@
 
 vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
+vector<vector<double>> SortPairs(vector<double>,vector<double>,double,bool isCouplingScan=false);
 
 void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString, std::string CLTypeString)
 {
@@ -22,6 +23,11 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     TCanvas l;
 
     TFile* xsecFile = new TFile("output/"+infilename+".root","read");
+    if(!xsecFile)
+    {
+        cout << "file output/"+infilename+".root does not exist!" << endl;
+        exit(0);
+    }
     TMultiGraph* xsecMg = (TMultiGraph*)xsecFile->Get("mgFidXsec")->Clone();
 
     TFile* widthFile = new TFile("output/"+infilename+".root","read");
@@ -29,7 +35,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
 
     vector<double> massDM_excl;
     vector<double> massZp_excl;
-    vector<double> temp;
+    vector<double> crossVecX;
 
     for(int i=0; i<xsecMg->GetListOfGraphs()->GetEntries(); i++)
     {
@@ -39,20 +45,35 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
             continue;
         }
 
+        TGraph* xsecGraph = (TGraph*)(xsecMg->GetListOfGraphs()->At(i));
+        TGraph* widthGraph = (TGraph*)(widthMg->GetListOfGraphs()->At(i));
+
+        double massDM = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+
         TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";
 
-        temp = GetCrossing((TGraph*)(xsecMg->GetListOfGraphs()->At(i)), (TGraph*)(widthMg->GetListOfGraphs()->At(i)), medType, limitType, CLType, extension, isCouplingScan, doWidthOffset);
+        crossVecX = GetCrossing(xsecGraph, widthGraph, medType, limitType, CLType, extension, isCouplingScan, doWidthOffset);
 
-        if(isCouplingScan && temp[0]<0.27)
+        if(isCouplingScan && crossVecX.size()==0)
         {
-            cout << "You're below the edge of what can be covered by the limits!" << endl;
+            cout << "No crossings found! You're probably below the edge of what can be covered by the limits!" << endl;
         }
         else
         {
-            massZp_excl.push_back(temp[0]);
-            massDM_excl.push_back(temp[1]);
+            for(int i=0; i<crossVecX.size(); i++)
+            {
+                massZp_excl.push_back(crossVecX[i]);
+                massDM_excl.push_back(massDM);
+            }
         }
     }
+
+    //When there are more than one crossing per DM mass the graph gets all muddled up. It needs to be re-sorted
+    double skew = isCouplingScan ? 20. : (medType=="vector") ? 25. : 1.;
+    vector<vector<double>> sortedPairs = SortPairs(massZp_excl,massDM_excl,skew,isCouplingScan);
+
+    massZp_excl = sortedPairs[0];
+    massDM_excl = sortedPairs[1];
 
     TGraph* graph_excl = new TGraph(massDM_excl.size(),&massZp_excl[0],&massDM_excl[0]);
     graph_excl->SetName("upper_limit");
@@ -97,13 +118,22 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
     ///////////////////////////////////////////////////
 
-    vector<double> crossing = {-999,-999,-999};
+    double massDM = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
 
     vector<double> limitVecX;
     vector<double> limitVecY;
+    vector<double> diffVecY;
+    vector<double> crossVecX;
+    vector<double> crossVecY;
 
     //Fetch the TGraph2D storing limit information
     TFile* mapFile = new TFile("data/LimitInterpolator_CL"+CLType+".root","read");
+    if(!mapFile)
+    {
+        cout << "file data/LimitInterpolator_CL"+CLType+".root does not exist!" << endl;
+        exit(0);
+    }
+
     TGraph2D* map = (TGraph2D*)mapFile->Get("limitMap_ll_inclSyst_"+limitType);//->Clone();
 
     double delta = 999.;
@@ -113,6 +143,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     double xMax = xsecGraph->GetX()[xsecGraph->GetN()-1];
     int nSteps  = 50000.;
 
+    //Create a smoothly-sampled curve from the interpolated xsec limits
     for(double x=xMin; x<=xMax; x+=((xMax-xMin)/nSteps))
     {
         double y = xsecGraph->Eval(x);
@@ -122,27 +153,41 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
         limitVecX.push_back(x);
         limitVecY.push_back(limit);
 
-        double dy_prev = dy;
-        dy = y - limit;
+        diffVecY.push_back(y - limit);
+    }
 
-        if(dy*dy_prev < 0 && delta > 900) //Take the first crossing (where difference flips sign)
+    TGraph* limitGraph = new TGraph(limitVecX.size(),&limitVecX[0],&limitVecY[0]);
+    limitGraph->SetLineColor(kRed);
+    limitGraph->SetTitle("Obs dilepton limit, 139 fb^{-1}");
+
+    TGraph* diffGraph = new TGraph(limitVecX.size(),&limitVecX[0],&diffVecY[0]);
+    diffGraph->SetLineColor(kBlack);
+    diffGraph->SetTitle("DM xsec - obs limit");
+
+    //Extract intersections of DM xsec with limit
+    for(int i=0; i < diffGraph->GetN() - 1; i++)
+    {
+        //Difference flips sign
+        bool isupcross = (diffGraph->GetY()[i] > 0) && (diffGraph->GetY()[i+1] < 0);
+        bool isdncross = (diffGraph->GetY()[i] < 0) && (diffGraph->GetY()[i+1] > 0);
+
+        if(isupcross || isdncross)
         {
-            delta  = TMath::Abs(dy);
-            crossing[0] = x;
-            crossing[1] = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
-            crossing[2] = xsecGraph->Eval(x);
+            //Push back coords of crossing point
+            double crossingX = (diffGraph->GetX()[i]  + diffGraph->GetX()[i+1] )/2.;
+            double crossingY = limitGraph->Eval(crossingX);
+
+            crossVecX.push_back(crossingX);
+            crossVecY.push_back(crossingY);
+
+            cout << "Found crossing at (massZp,massDM,xsec) = (" <<  crossingX << ", " << massDM << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
         }
     }
 
     //Sanity-checking plots!//
-    TGraph* limitGraph = new TGraph(limitVecX.size(),&limitVecX[0],&limitVecY[0]);
-    limitGraph->SetLineColor(kRed);
-    limitGraph->SetTitle("Obs dilepton limit, 139 fb^{-1}");
-    vector<double> crossingX = {crossing[0]};
-    vector<double> crossingY = {crossing[2]};
-    TGraph* crossingGraph = new TGraph(1,&crossingX[0],&crossingY[0]);
+    TGraph* crossingGraph = new TGraph(crossVecX.size(),&crossVecX[0],&crossVecY[0]);
     crossingGraph->SetMarkerStyle(29);
-    crossingGraph->SetMarkerSize(2);
+    crossingGraph->SetMarkerSize(0.7);
     crossingGraph->SetMarkerColor(kGreen);
     TString tag = xsecGraph->GetName();
     TCanvas* c = new TCanvas("can_"+tag,"can_"+tag,800,600);
@@ -151,7 +196,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     xsecGraph->SetLineWidth(1.);
     xsecGraph->SetLineColor(kBlack);
     xsecGraph->SetMarkerStyle(20);
-    xsecGraph->SetMarkerSize(1);
+    xsecGraph->SetMarkerSize(0.5);
     xsecGraph->GetXaxis()->SetTitle("m_{Z'_{DM}} [TeV]");
     if(!isCouplingScan)
     {
@@ -178,17 +223,63 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     limitGraph->Draw("L same");
     crossingGraph->Draw("same P");
     l.Draw("same");
-    //TString extension = TString(xsecGraph->GetName()).Contains("0p00") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
-    cout << TString(xsecGraph->GetName()) << ": " << extension << endl;
     if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
 
-    cout << "Found crossing at (massZp,massDM,xsec) = (" <<  crossing[0] << ", " << crossing[1] << ", " << crossing[2] << ") with delta = " << delta << endl;
-
     //cout << "Could NOT find crossing for " << xsecGraph->GetName() << "!" << endl;
 
     mapFile->Close();
-    return crossing;
+    return crossVecX;
+}
+
+vector<vector<double>> SortPairs(vector<double> x, vector<double> y, double skew, bool isCouplingScan)
+{
+    int round = 0;
+
+    while(round < x.size())
+    {
+        int    i_min = round;
+        double x_min = x[round];
+        double y_min = y[round];
+        double dr_min = 1e9;
+
+        for(int i=round; i<x.size(); i++)
+        {
+            double dx = (round == 0) ? x[i] : x[i] - x[round-1];
+            double dy = (round == 0) ? y[i] : y[i] - y[round-1];
+            double dr = TMath::Sqrt(pow(dx*skew,2) + pow(dy,2));
+            //skew is the amount by which to stretch measurements of distance in x-direction. Must be tuned by trial and error to get desired ordering!
+
+            bool isSmallerX = (x[i] < x_min);
+            bool isSmallerY = (y[i] < y_min);
+            bool isCloserR = dr < dr_min;
+
+            bool isBetter = false;
+            if(round == 0) isBetter = isCouplingScan ? isSmallerX && isCloserR : isSmallerY && isCloserR;     //Ensures first point is in lower left corner
+            else           isBetter = (isCloserR);                                                            //Otherwise next point is just closest one (according to skewed mesurement).
+
+	    if(isBetter) //Update best candidate for next point
+	    {
+		i_min =   i;
+		x_min = x[i];
+		y_min = y[i];
+                dr_min = dr;
+            }          
+        }
+
+        //Swap this element with the decided next point
+        x[i_min] = x[round];
+        y[i_min] = y[round];
+        x[round] = x_min;
+        y[round] = y_min;
+
+        round++;
+    }
+
+    vector<vector<double>> sortedPairs;
+    sortedPairs.push_back(x);
+    sortedPairs.push_back(y);
+    return sortedPairs;
 }
