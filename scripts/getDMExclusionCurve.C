@@ -23,6 +23,11 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     TCanvas l;
 
     TFile* xsecFile = new TFile("output/"+infilename+".root","read");
+    if(!xsecFile)
+    {
+        cout << "file output/"+infilename+".root does not exist!" << endl;
+        exit(0);
+    }
     TMultiGraph* xsecMg = (TMultiGraph*)xsecFile->Get("mgFidXsec")->Clone();
 
     TFile* widthFile = new TFile("output/"+infilename+".root","read");
@@ -123,6 +128,12 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
 
     //Fetch the TGraph2D storing limit information
     TFile* mapFile = new TFile("data/LimitInterpolator_CL"+CLType+".root","read");
+    if(!mapFile)
+    {
+        cout << "file data/LimitInterpolator_CL"+CLType+".root does not exist!" << endl;
+        exit(0);
+    }
+
     TGraph2D* map = (TGraph2D*)mapFile->Get("limitMap_ll_inclSyst_"+limitType);//->Clone();
 
     double delta = 999.;
