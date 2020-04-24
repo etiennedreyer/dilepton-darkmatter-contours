@@ -54,9 +54,9 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
 
         crossVecX = GetCrossing(xsecGraph, widthGraph, medType, limitType, CLType, extension, isCouplingScan, doWidthOffset);
 
-        if(isCouplingScan && crossVecX[0]<0.27)
+        if(isCouplingScan && crossVecX.size()==0)
         {
-            cout << "You're below the edge of what can be covered by the limits!" << endl;
+            cout << "No crossings found! You're probably below the edge of what can be covered by the limits!" << endl;
         }
         else
         {
@@ -187,7 +187,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     //Sanity-checking plots!//
     TGraph* crossingGraph = new TGraph(crossVecX.size(),&crossVecX[0],&crossVecY[0]);
     crossingGraph->SetMarkerStyle(29);
-    crossingGraph->SetMarkerSize(2);
+    crossingGraph->SetMarkerSize(0.7);
     crossingGraph->SetMarkerColor(kGreen);
     TString tag = xsecGraph->GetName();
     TCanvas* c = new TCanvas("can_"+tag,"can_"+tag,800,600);
@@ -196,7 +196,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     xsecGraph->SetLineWidth(1.);
     xsecGraph->SetLineColor(kBlack);
     xsecGraph->SetMarkerStyle(20);
-    xsecGraph->SetMarkerSize(1);
+    xsecGraph->SetMarkerSize(0.5);
     xsecGraph->GetXaxis()->SetTitle("m_{Z'_{DM}} [TeV]");
     if(!isCouplingScan)
     {
