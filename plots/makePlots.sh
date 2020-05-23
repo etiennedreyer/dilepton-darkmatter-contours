@@ -1,5 +1,6 @@
 #point to executable of https://gitlab.cern.ch/edreyer/canvascleaner
 canvasclean="/afs/cern.ch/work/e/edreyer/public/canvascleaner/build/x86_64-centos7-gcc62-opt/bin/canvascleaner"
+#canvasclean="/Users/Ets/Documents/Stelzer/Terminal/canvascleaner/build/canvascleaner"
 
 #inv mass
 #$canvasclean card_axial_4000_1000_0p1_m_ll_truth.dat card_axial_3400_1000_0p1_m_ll_truth.dat card_axial_2800_1000_0p1_m_ll_truth.dat

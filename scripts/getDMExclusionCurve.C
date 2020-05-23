@@ -1,20 +1,30 @@
 #include <TStyle.h>
 #include "TROOT.h"
 
-vector<double> GetCrossing(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset);
+vector<double> GetCrossings(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset);
 
 vector<vector<double>> SortPairs(vector<double>,vector<double>,double,bool isCouplingScan=false);
 
 void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, std::string limitTypeString, std::string CLTypeString)
 {
     TString medType   = medTypeString;   //"axial" or "vector"
-    TString plotType  = plotTypeString;  //"massmass" or "couplingmass"
+    TString plotType  = plotTypeString;  //"massmass" or "couplingmass" or "effcouplingmass"
     TString limitType = limitTypeString; //"obs" or "exp"
     TString CLType    = CLTypeString;    //"95" or "90"
     if(CLType=="") CLType="95";
-    bool isCouplingScan = (plotType=="couplingmass");
+    bool isCouplingScan = (plotType=="couplingmass" || plotType=="effcouplingmass");
 
     TString infilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
+
+    if(plotType=="effcouplingmass")
+    {
+        if(medType=="vector")
+        {
+            cout << "effective coupling vs. mass plot not (yet) supported for vector mediator; quitting" << endl;
+            exit(0);
+        }
+        else infilename = infilename.ReplaceAll("effcoupling","coupling"); //won't find the file!
+    }
 
     ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
     bool doWidthOffset = false;
@@ -33,10 +43,11 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     TFile* widthFile = new TFile("output/"+infilename+".root","read");
     TMultiGraph* widthMg = (TMultiGraph*)widthFile->Get("mgWidth")->Clone();
 
-    vector<double> massDM_excl;
-    vector<double> massZp_excl;
-    vector<double> crossVecX;
+    vector<double> xVar_excl;        //The exclusion curve xVar = massZp
+    vector<double> yVar_excl;        //The exclusion curve yVar = massDM for massmass, = g_l for couplingmass, = sqrt(g_l * g_q) for eff(ective)couplingmass plots
+    vector<double> crossingsX;       //Stores the intersection points of the xsec with the limit for each massDM or coupling value
 
+    //Loop over xsec graphs
     for(int i=0; i<xsecMg->GetListOfGraphs()->GetEntries(); i++)
     {
         if(((TGraph*)(xsecMg->GetListOfGraphs()->At(i)))->GetN()<1)
@@ -48,34 +59,45 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
         TGraph* xsecGraph = (TGraph*)(xsecMg->GetListOfGraphs()->At(i));
         TGraph* widthGraph = (TGraph*)(widthMg->GetListOfGraphs()->At(i));
 
-        double massDM = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+        TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";            //For printing sanity check plots
 
-        TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";
+        crossingsX = GetCrossings(xsecGraph, widthGraph, medType, limitType, CLType, extension, isCouplingScan, doWidthOffset); //Get the Zp masses corresponding to xsec-limit crossings
 
-        crossVecX = GetCrossing(xsecGraph, widthGraph, medType, limitType, CLType, extension, isCouplingScan, doWidthOffset);
-
-        if(isCouplingScan && crossVecX.size()==0)
+        if(isCouplingScan && crossingsX.size()==0)
         {
             cout << "No crossings found! You're probably below the edge of what can be covered by the limits!" << endl;
         }
         else
         {
-            for(int i=0; i<crossVecX.size(); i++)
+            //Append this row of points to top of exclusion curve
+            for(int i=0; i<crossingsX.size(); i++)
             {
-                massZp_excl.push_back(crossVecX[i]);
-                massDM_excl.push_back(massDM);
+                //xVal: the Zp mass(es) of the intersection(s)
+                xVar_excl.push_back(crossingsX[i]);
+
+                //yVal: either massDM or coupling value, depending on plotType
+                double yVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+                yVar_excl.push_back(yVal);
             }
         }
     }
 
     //When there are more than one crossing per DM mass the graph gets all muddled up. It needs to be re-sorted
     double skew = isCouplingScan ? 20. : (medType=="vector") ? 25. : 1.;
-    vector<vector<double>> sortedPairs = SortPairs(massZp_excl,massDM_excl,skew,isCouplingScan);
+    vector<vector<double>> sortedPairs = SortPairs(xVar_excl,yVar_excl,skew,isCouplingScan);
 
-    massZp_excl = sortedPairs[0];
-    massDM_excl = sortedPairs[1];
+    //Pick up re-ordered points
+    xVar_excl = sortedPairs[0];
+    yVar_excl = sortedPairs[1];
 
-    TGraph* graph_excl = new TGraph(massDM_excl.size(),&massZp_excl[0],&massDM_excl[0]);
+    //Rescale y-axis for eff(ective)couplingmass plot
+    if(plotType=="effcouplingmass")
+    {
+        for(int i=0; i<yVar_excl.size(); i++) yVar_excl[i] = TMath::Sqrt(yVar_excl[i]*0.1); //WARNING: hardcoded to g_q = 0.1
+    }
+
+    //The exclusion curve
+    TGraph* graph_excl = new TGraph(yVar_excl.size(),&xVar_excl[0],&yVar_excl[0]);
     graph_excl->SetName("upper_limit");
     TCanvas* c = new TCanvas("can_excl","can_excl",800,600);
     if(!isCouplingScan)
@@ -112,13 +134,13 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     exit(0);
 }
 
-vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset)
+vector<double> GetCrossings(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool doWidthOffset)
 {
     ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
     double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
     ///////////////////////////////////////////////////
 
-    double massDM = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+    double yVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
 
     vector<double> limitVecX;
     vector<double> limitVecY;
@@ -180,14 +202,15 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
             crossVecX.push_back(crossingX);
             crossVecY.push_back(crossingY);
 
-            cout << "Found crossing at (massZp,massDM,xsec) = (" <<  crossingX << ", " << massDM << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
+            TString yVarName = isCouplingScan ? "coupling" : "massDM";
+            cout << "Found crossing at (massZp," << yVarName << ",xsec) = (" <<  crossingX << ", " << yVal << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
         }
     }
 
     //Sanity-checking plots!//
     TGraph* crossingGraph = new TGraph(crossVecX.size(),&crossVecX[0],&crossVecY[0]);
     crossingGraph->SetMarkerStyle(29);
-    crossingGraph->SetMarkerSize(0.7);
+    crossingGraph->SetMarkerSize(1.);
     crossingGraph->SetMarkerColor(kGreen);
     TString tag = xsecGraph->GetName();
     TCanvas* c = new TCanvas("can_"+tag,"can_"+tag,800,600);
@@ -225,6 +248,7 @@ vector<double> GetCrossing(TGraph* xsecGraph, TGraph* widthGraph, TString medTyp
     l.Draw("same");
     //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
     if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
+    //c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+"_mDM_"+massDM+".root","root");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
 
