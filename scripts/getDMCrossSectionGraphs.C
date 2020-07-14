@@ -25,9 +25,6 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     if(!file) cout << "It's not there!" << endl;
     TNtupleD* tuple = (TNtupleD*)file->Get("events")->Clone();
 
-    vector<double> massesDM = {0.05};
-    while(massesDM[massesDM.size()-1] < 1.58) massesDM.push_back(massesDM[massesDM.size()-1] + 0.025);
-
     vector<double> acc;
     vector<double> xsec;
     vector<double> fidXsec;
@@ -40,7 +37,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
     TString yVar = isCouplingScan ? "gl" : "massDM";
 
-    TString binning = isCouplingScan ? "(4850,0.150.,5.,1000,0.0001,0.1001)" : "(4850,0.150.,5.,340,0,1.7)";//"(350,2.,5.5,340,0,1.7)";
+    TString binning = isCouplingScan ? "(4850,0.150.,5.,1000,0.0001,0.1001)" : "(4850,0.150.,5.,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
 
     cout << "Drawing the ntuple..." << endl;
     tuple->Draw(yVar+":mass>>hWidth"+binning,"100*width/(mass*1000.)","goff");
@@ -99,7 +96,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
         }
 
-        if(massDM<0) continue;
+        if(TMath::Abs(massDM)<0.00001) massDM = 0.;
 
         outfile->cd();
 
