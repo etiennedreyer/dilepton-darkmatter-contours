@@ -37,6 +37,9 @@ medType='vector'
 root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
 root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
 
+#Vertically extend points at 1.6 TeV --> 2.0 TeV by hand
+root -l -b "scripts/extendY.C"
+
 
 ###################
 #couplingmass plots
