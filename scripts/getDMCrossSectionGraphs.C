@@ -3,11 +3,44 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     TString medType  = medTypeString;  //"axial" or "vector"
     TString plotType = plotTypeString; //"massmass" or "couplingmass"
     bool isCouplingScan = (plotType=="couplingmass");
+    bool isFlippedScan  = true && isCouplingScan;
 
+    TString infilename = "merged_DM_"+medType+"_ee_gDM_1p0";
+    if(isCouplingScan) infilename += "_mDM_10p0";
+    TFile* file = new TFile("data/"+infilename+".root","read");
+    if(!file) cout << "It's not there!" << endl;
+    TNtupleD* tuple = (TNtupleD*)file->Get("events")->Clone();
+
+    TString statusCond   = "status_l1==23 && status_l2==23";
+    TString twoLepCond   = "(n_l1>0 && n_l2>0)";
+    TString fiducialCond = "(pt_l1>30 && pt_l2>30 && TMath::Abs(eta_l1)<2.5 && TMath::Abs(eta_l2)<2.5 && m_ll>((1000*mass)-(2*width)))";
+
+    TString xVar = isFlippedScan ? "gl"   : "mass";
+    TString yVar = isFlippedScan ? "mass" : isCouplingScan ? "gl" : "massDM";
+
+    TString binning = isFlippedScan ? "(1000,0.0001,0.1001,4850,0.150.,5.)" : isCouplingScan ? "(4850,0.150.,5.,1000,0.0001,0.1001)" : "(4850,0.150.,5.,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
+
+    //Make maps of y versus x with weight z
+    cout << "Drawing the ntuple..." << endl;
+                      tuple->Draw(yVar + ":" + xVar + ">>hWidth" + binning, "100*width/(mass*1000.)", "goff");  //width
+                      tuple->Draw(yVar + ":" + xVar + ">>hXsec"  + binning, "xsec*1000.",             "goff");  //xsec
+    int nTruthTotal = tuple->Draw(yVar + ":" + xVar + ">>hTruth" + binning, "",                       "goff");  //total events
+    int nAccTotal   = tuple->Draw(yVar + ":" + xVar + ">>hAcc"   + binning, fiducialCond,             "goff");  //accepted events
+
+    //Fetch the maps
+    TH2D* hWidth = (TH2D*)gROOT->FindObject("hWidth");
+    TH2D* hXsec  = (TH2D*)gROOT->FindObject("hXsec");
+    TH2D* hTruth = (TH2D*)gROOT->FindObject("hTruth");
+    TH2D* hAcc   = (TH2D*)gROOT->FindObject("hAcc");
+
+    hWidth->Divide(hTruth); //divide out the total number of events (which multiplies the width, xsec)
+    hXsec->Divide(hTruth);
+
+    //Declare output containers
     TString outfilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
-    TFile* outfile = new TFile("output/"+outfilename+".root","recreate");
+    TFile* outfile = new TFile("output/"+outfilename+".root","recreate"); outfile->cd();
 
-    TNtupleD* outtuple = new TNtupleD("xsecTuple","xsecTuple","mass:width:massDM:xsec_truth:xsec_acc:acc");
+    TNtupleD* outtuple = new TNtupleD("xsecTuple", "xsecTuple", xVar + ":width:" + yVar + ":xsec_truth:xsec_acc:acc");
 
     TMultiGraph* mgAcc     = new TMultiGraph();
     TMultiGraph* mgXsec    = new TMultiGraph();
@@ -19,56 +52,17 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     mgFidXsec->SetName("mgFidXsec");
     mgWidth->SetName("mgWidth");
 
-    TString infilename = "merged_DM_"+medType+"_ee_gDM_1p0";
-    if(isCouplingScan) infilename += "_mDM_10p0";
-    TFile* file = new TFile("data/"+infilename+".root","read");
-    if(!file) cout << "It's not there!" << endl;
-    TNtupleD* tuple = (TNtupleD*)file->Get("events")->Clone();
-
-    vector<double> acc;
-    vector<double> xsec;
-    vector<double> fidXsec;
-    vector<double> width;
-    vector<double> fill;
-
-    TString statusCond   = "status_l1==23 && status_l2==23";
-    TString twoLepCond   = "(n_l1>0 && n_l2>0)";
-    TString fiducialCond = "(pt_l1>30 && pt_l2>30 && TMath::Abs(eta_l1)<2.5 && TMath::Abs(eta_l2)<2.5 && m_ll>((1000*mass)-(2*width)))";
-
-    TString yVar = isCouplingScan ? "gl" : "massDM";
-
-    TString binning = isCouplingScan ? "(4850,0.150.,5.,1000,0.0001,0.1001)" : "(4850,0.150.,5.,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
-
-    cout << "Drawing the ntuple..." << endl;
-    tuple->Draw(yVar+":mass>>hWidth"+binning,"100*width/(mass*1000.)","goff");
-    tuple->Draw(yVar+":mass>>hXsec"+binning,"xsec*1000.","goff");
-    int nTruthTotal = tuple->Draw(yVar+":mass>>hTruth"+binning,"","goff");
-    int nAccTotal   = tuple->Draw(yVar+":mass>>hAcc"+binning,fiducialCond,"goff");
-
-    //int nTruth = tuple->Draw("xsec*1000:width/(mass*1000.)", massCond + "&&" + massDMCond, "goff");
-    //int nAcc = tuple->Draw("xsec*1000:width/(mass*1000.)", massCond + "&&" + massDMCond + "&&" + statusCond + "&&" + twoLepCond + "&&" + fiducialCond, "goff");
-    //int nAcc = tuple->Draw("xsec*1000:width/(mass*1000.)", massCond + "&&" + massDMCond + "&&" + fiducialCond, "goff");
-
-    TH1D* hWidth = (TH1D*)gROOT->FindObject("hWidth");
-    TH1D* hXsec = (TH1D*)gROOT->FindObject("hXsec");
-    TH1D* hTruth = (TH1D*)gROOT->FindObject("hTruth");
-    TH1D* hAcc = (TH1D*)gROOT->FindObject("hAcc");
-
-    hWidth->Divide(hTruth);
-    hXsec->Divide(hTruth);
-
-    cout << "\n\n\nmass\twidth\tmassDM\txsec_truth\txsec_acc\tacc" << endl;
+    cout << "\n\n\n" << xVar << "\twidth\t" << yVar << "\txsec_truth\txsec_acc\tacc" << endl;
 
     for(int yIndex=1; yIndex<=hTruth->GetNbinsY(); yIndex++)
     {
-
         vector<double> acc;
         vector<double> xsec;
         vector<double> fidXsec;
         vector<double> width;
         vector<double> fill;
-        vector<double> masses;
-        double massDM = -999.;
+        vector<double> xVec;
+               double  yVal = -999.;
 
         for(int xIndex=1; xIndex<=hTruth->GetNbinsX(); xIndex++)
         {
@@ -76,43 +70,47 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
             int nAcc   = hAcc->GetBinContent(xIndex,yIndex);
             if(nTruth<1 || nAcc<1) continue;
 
-            double mass       = hTruth->GetXaxis()->GetBinCenter(xIndex);
-            massDM            = hTruth->GetYaxis()->GetBinCenter(yIndex);
+            double xVal       = hTruth->GetXaxis()->GetBinCenter(xIndex);
+                   yVal       = hTruth->GetYaxis()->GetBinCenter(yIndex);
             double accBin     = (1.*nAcc)/nTruth;
             double widthBin   = hWidth->GetBinContent(xIndex,yIndex);
             double xsecBin    = hXsec->GetBinContent(xIndex,yIndex);
             double fidXsecBin = xsecBin*accBin;
 
-            masses.push_back(mass);
+            xVec.push_back(xVal);
             acc.push_back(accBin);
             xsec.push_back(xsecBin);
             fidXsec.push_back(fidXsecBin);
             width.push_back(widthBin);
 
-            fill = {mass,hWidth->GetBinContent(xIndex,yIndex),massDM,xsecBin,xsecBin*accBin,accBin};
+            fill = {xVal,hWidth->GetBinContent(xIndex,yIndex),yVal,xsecBin,xsecBin*accBin,accBin};
             outtuple->Fill(&fill[0]);
 
-            cout << TString::Format("%.4f",mass)<<"\t"<<TString::Format("%.4f",widthBin)<<"\t"<<TString::Format("%.4f",massDM)<<"\t"<<TString::Format("%.4f",xsecBin)<<"\t"<<TString::Format("%.4f",fidXsecBin)<<"\t"<<TString::Format("%.4f",accBin) << endl;
+            cout << TString::Format("%.4f",xVal)<<"\t"<<TString::Format("%.4f",widthBin)<<"\t"<<TString::Format("%.4f",yVal)<<"\t"<<TString::Format("%.4f",xsecBin)<<"\t"<<TString::Format("%.4f",fidXsecBin)<<"\t"<<TString::Format("%.4f",accBin) << endl;
 
         }
 
-        if(TMath::Abs(massDM)<0.00001) massDM = 0.;
+        if(TMath::Abs(yVal)<0.00001) yVal = 0.;
 
         outfile->cd();
 
-        TGraph* graphAcc = new TGraph(masses.size(),&masses[0],&acc[0]);
-        TGraph* graphXsec = new TGraph(masses.size(),&masses[0],&xsec[0]);
-        TGraph* graphFidXsec = new TGraph(masses.size(),&masses[0],&fidXsec[0]);
-        TGraph* graphWidth = new TGraph(masses.size(),&masses[0],&width[0]);
+        TGraph* graphAcc     = new TGraph(xVec.size(),&xVec[0],&acc[0]);
+        TGraph* graphXsec    = new TGraph(xVec.size(),&xVec[0],&xsec[0]);
+        TGraph* graphFidXsec = new TGraph(xVec.size(),&xVec[0],&fidXsec[0]);
+        TGraph* graphWidth   = new TGraph(xVec.size(),&xVec[0],&width[0]);
 
-        TString massDMString = (TString::Format("%.4f",massDM)).ReplaceAll(".","p");
-        graphAcc->SetName("graphAcc_"+massDMString);
-        graphXsec->SetName("graphXsec_"+massDMString);
-        graphFidXsec->SetName("graphFidXsec_"+massDMString);
-        graphWidth->SetName("graphWidth_"+massDMString);
+        TString yString = TString::Format("%.4f",yVal);
+        TString yStringNoDec = yString; yStringNoDec.ReplaceAll(".","p");
+        TString yName = isFlippedScan ? "m_{Z'}" : isCouplingScan ? "g_{l}" : "m_{#chi}";
+        TString yUnit = (isFlippedScan || !isCouplingScan) ? "TeV" : "";
 
         TString graphTitle = "";
-        if(massDMString=="0p00" || massDMString=="1p60") graphTitle = "m_{#chi} = "+TString::Format("%.4f",massDM)+" TeV";
+        if(yIndex==1 || yIndex==hTruth->GetNbinsY()) graphTitle = yName + " = " + yString + " " + yUnit;
+
+        graphAcc->SetName("graphAcc_"+yStringNoDec);
+        graphXsec->SetName("graphXsec_"+yStringNoDec);
+        graphFidXsec->SetName("graphFidXsec_"+yStringNoDec);
+        graphWidth->SetName("graphWidth_"+yStringNoDec);
 
         graphAcc->SetTitle(graphTitle);
         graphXsec->SetTitle(graphTitle);
