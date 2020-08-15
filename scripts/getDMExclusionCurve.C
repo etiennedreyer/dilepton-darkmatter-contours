@@ -13,6 +13,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     TString CLType    = CLTypeString;    //"95" or "90"
     if(CLType=="") CLType="95";
     bool isCouplingScan = (plotType=="couplingmass" || plotType=="effcouplingmass");
+    bool isFlippedScan  = true && isCouplingScan;
 
     TString infilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
 
@@ -30,8 +31,6 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     bool doWidthOffset = false;
     ///////////////////////////////////////////////////
 
-    TCanvas l;
-
     TFile* xsecFile = new TFile("output/"+infilename+".root","read");
     if(!xsecFile)
     {
@@ -43,8 +42,8 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     TFile* widthFile = new TFile("output/"+infilename+".root","read");
     TMultiGraph* widthMg = (TMultiGraph*)widthFile->Get("mgWidth")->Clone();
 
-    vector<double> xVar_excl;        //The exclusion curve xVar = massZp
-    vector<double> yVar_excl;        //The exclusion curve yVar = massDM for massmass, = g_l for couplingmass, = sqrt(g_l * g_q) for eff(ective)couplingmass plots
+    vector<double> xVar_excl;        //The exclusion curve xVar = massZp for massmass, = g_l for couplingmass (isFlippedScan)
+    vector<double> yVar_excl;        //The exclusion curve yVar = massDM for massmass, = g_l for couplingmass, = massZp for couplingmass (isFlippedScan), = sqrt(g_l * g_q) for eff(ective)couplingmass plots
     vector<double> crossingsX;       //Stores the intersection points of the xsec with the limit for each massDM or coupling value
 
     //Loop over xsec graphs
@@ -140,7 +139,7 @@ vector<double> GetCrossings(TGraph* xsecGraph, TGraph* widthGraph, TString medTy
     double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
     ///////////////////////////////////////////////////
 
-    double yVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+    double paramVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
 
     vector<double> limitVecX;
     vector<double> limitVecY;
@@ -169,8 +168,9 @@ vector<double> GetCrossings(TGraph* xsecGraph, TGraph* widthGraph, TString medTy
     for(double x=xMin; x<=xMax; x+=((xMax-xMin)/nSteps))
     {
         double y = xsecGraph->Eval(x);
+        double mass = (isCouplingScan && true) ? paramVal : x;
 
-        double limit = map->Interpolate(1000.*x, !doWidthOffset ? widthGraph->Eval(x) : widthGraph->Eval(x)*(1+percentWidthOffset/100.));
+        double limit = map->Interpolate(1000.*mass, !doWidthOffset ? widthGraph->Eval(x) : widthGraph->Eval(x)*(1+percentWidthOffset/100.));
         if(limit<1e-6) cout << "Limit interpolation failed!" << endl;
         limitVecX.push_back(x);
         limitVecY.push_back(limit);
@@ -203,7 +203,7 @@ vector<double> GetCrossings(TGraph* xsecGraph, TGraph* widthGraph, TString medTy
             crossVecY.push_back(crossingY);
 
             TString yVarName = isCouplingScan ? "coupling" : "massDM";
-            cout << "Found crossing at (massZp," << yVarName << ",xsec) = (" <<  crossingX << ", " << yVal << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
+            cout << "Found crossing at (massZp," << yVarName << ",xsec) = (" <<  crossingX << ", " << paramVal << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
         }
     }
 

@@ -90,6 +90,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
         }
 
+        if(yVal<0) continue;
         if(TMath::Abs(yVal)<0.00001) yVal = 0.;
 
         outfile->cd();
