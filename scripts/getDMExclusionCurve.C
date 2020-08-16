@@ -72,11 +72,13 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
             for(int i=0; i<crossingsX.size(); i++)
             {
                 //xVal: the Zp mass(es) of the intersection(s)
-                xVar_excl.push_back(crossingsX[i]);
+                if(!isFlippedScan) xVar_excl.push_back(crossingsX[i]);
+                else               yVar_excl.push_back(crossingsX[i]);
 
                 //yVal: either massDM or coupling value, depending on plotType
                 double yVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
-                yVar_excl.push_back(yVal);
+                if(!isFlippedScan) yVar_excl.push_back(yVal);
+                else               xVar_excl.push_back(yVal);
             }
         }
     }
