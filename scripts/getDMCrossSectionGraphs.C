@@ -18,6 +18,8 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     TString xVar = isFlippedScan ? "gl"   : "mass";
     TString yVar = isFlippedScan ? "mass" : isCouplingScan ? "gl" : "massDM";
 
+    TString xTitle = isFlippedScan ? "g_{l}" : "m_{Z'} [TeV]";
+
     TString binning = isFlippedScan ? "(1000,0.0001,0.1001,4850,0.150.,5.)" : isCouplingScan ? "(4850,0.150.,5.,1000,0.0001,0.1001)" : "(4850,0.150.,5.,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
 
     //Make maps of y versus x with weight z
@@ -51,6 +53,9 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     mgXsec->SetName("mgXsec");
     mgFidXsec->SetName("mgFidXsec");
     mgWidth->SetName("mgWidth");
+
+    mgAcc->GetXaxis()->SetTitle(xTitle); mgXsec->GetXaxis()->SetTitle(xTitle); mgFidXsec->GetXaxis()->SetTitle(xTitle); mgWidth->GetXaxis()->SetTitle(xTitle);
+    mgAcc->GetYaxis()->SetTitle("Acceptance"); mgXsec->GetYaxis()->SetTitle("#sigma x B [fb]"); mgFidXsec->GetYaxis()->SetTitle("#sigma_{fid} x B [fb]"); mgWidth->GetYaxis()->SetTitle("#Gamma / m_{Z'} [\%]");
 
     cout << "\n\n\n" << xVar << "\twidth\t" << yVar << "\txsec_truth\txsec_acc\tacc" << endl;
 
@@ -117,6 +122,15 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
         graphXsec->SetTitle(graphTitle);
         graphFidXsec->SetTitle(graphTitle);
         graphWidth->SetTitle(graphTitle);
+
+        graphAcc->GetXaxis()->SetTitle(mgAcc->GetXaxis()->GetTitle());
+        graphXsec->GetXaxis()->SetTitle(mgXsec->GetXaxis()->GetTitle());
+        graphFidXsec->GetXaxis()->SetTitle(mgFidXsec->GetXaxis()->GetTitle());
+        graphWidth->GetXaxis()->SetTitle(mgWidth->GetXaxis()->GetTitle());
+        graphAcc->GetYaxis()->SetTitle(mgAcc->GetYaxis()->GetTitle());
+        graphXsec->GetYaxis()->SetTitle(mgXsec->GetYaxis()->GetTitle());
+        graphFidXsec->GetYaxis()->SetTitle(mgFidXsec->GetYaxis()->GetTitle());
+        graphWidth->GetYaxis()->SetTitle(mgWidth->GetYaxis()->GetTitle());
 
         mgAcc->Add(graphAcc);
         mgXsec->Add(graphXsec);
