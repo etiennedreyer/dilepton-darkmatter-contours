@@ -59,6 +59,9 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
     cout << "\n\n\n" << xVar << "\twidth\t" << yVar << "\txsec_truth\txsec_acc\tacc" << endl;
 
+    //For TGraph2D outputs:
+    vector<double> xAll, yAll, xsecAll;
+
     for(int yIndex=1; yIndex<=hTruth->GetNbinsY(); yIndex++)
     {
         vector<double> acc;
@@ -68,6 +71,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
         vector<double> fill;
         vector<double> xVec;
                double  yVal = -999.;
+               double  xVal, accBin, widthBin, xsecBin, fidXsecBin;
 
         for(int xIndex=1; xIndex<=hTruth->GetNbinsX(); xIndex++)
         {
@@ -75,12 +79,12 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
             int nAcc   = hAcc->GetBinContent(xIndex,yIndex);
             if(nTruth<1 || nAcc<1) continue;
 
-            double xVal       = hTruth->GetXaxis()->GetBinCenter(xIndex);
-                   yVal       = hTruth->GetYaxis()->GetBinCenter(yIndex);
-            double accBin     = (1.*nAcc)/nTruth;
-            double widthBin   = hWidth->GetBinContent(xIndex,yIndex);
-            double xsecBin    = hXsec->GetBinContent(xIndex,yIndex);
-            double fidXsecBin = xsecBin*accBin;
+            xVal       = hTruth->GetXaxis()->GetBinCenter(xIndex);
+            yVal       = hTruth->GetYaxis()->GetBinCenter(yIndex);
+            accBin     = (1.*nAcc)/nTruth;
+            widthBin   = hWidth->GetBinContent(xIndex,yIndex);
+            xsecBin    = hXsec->GetBinContent(xIndex,yIndex);
+            fidXsecBin = xsecBin*accBin;
 
             xVec.push_back(xVal);
             acc.push_back(accBin);
@@ -96,8 +100,13 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
         }
 
         if(yVal<0) continue;
-        if(TMath::Abs(yVal)<0.00001) yVal = 0.;
+        else if(yVal<0.00001) yVal = 0.;
 
+        //For the TGraph2Ds
+        xAll.push_back(xVal);
+        yAll.push_back(yVal);
+        xsecAll.push_back(xsecBin);
+        
         outfile->cd();
 
         TGraph* graphAcc     = new TGraph(xVec.size(),&xVec[0],&acc[0]);
@@ -139,6 +148,9 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
     }
 
+    //Make TGraph2D versions of TMultiGraph outputs
+    TGraph2D* g2Xsec = new TGraph2D("g2Xsec","g2Xsec",xAll.size(),&xAll[0],&yAll[0],&xsecAll[0]);
+
     outfile->cd();
 
     mgAcc->Write();
@@ -146,6 +158,8 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     mgFidXsec->Write();
     mgWidth->Write();
     outtuple->Write();
+
+    g2Xsec->Write();
 
     outfile->Close();
 
