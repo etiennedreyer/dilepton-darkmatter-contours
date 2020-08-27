@@ -20,7 +20,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
     TString xTitle = isFlippedScan ? "g_{l}" : "m_{Z'} [TeV]";
 
-    TString binning = isFlippedScan ? "(1000,0.0001,0.1001,4850,0.150.,5.)" : isCouplingScan ? "(4850,0.150.,5.,1000,0.0001,0.1001)" : "(4850,0.150.,5.,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
+    TString binning = isFlippedScan ? "(4000,0.00005,0.40005,5800,0.2005,6.0005)" : isCouplingScan ? "(5800,0.2005,6.0005,1000,0.0001,0.1001)" : "(5800,0.2005,6.0005,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
 
     //Make maps of y versus x with weight z
     cout << "Drawing the ntuple..." << endl;
@@ -70,8 +70,11 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
         vector<double> width;
         vector<double> fill;
         vector<double> xVec;
-               double  yVal = -999.;
                double  xVal, accBin, widthBin, xsecBin, fidXsecBin;
+
+        double yVal = hTruth->GetYaxis()->GetBinCenter(yIndex);
+        if(yVal<0) continue;
+        else if(yVal<0.00001) yVal = 0.;
 
         for(int xIndex=1; xIndex<=hTruth->GetNbinsX(); xIndex++)
         {
@@ -80,7 +83,6 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
             if(nTruth<1 || nAcc<1) continue;
 
             xVal       = hTruth->GetXaxis()->GetBinCenter(xIndex);
-            yVal       = hTruth->GetYaxis()->GetBinCenter(yIndex);
             accBin     = (1.*nAcc)/nTruth;
             widthBin   = hWidth->GetBinContent(xIndex,yIndex);
             xsecBin    = hXsec->GetBinContent(xIndex,yIndex);
@@ -92,21 +94,17 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
             fidXsec.push_back(fidXsecBin);
             width.push_back(widthBin);
 
+            //For the TGraph2Ds
+            xAll.push_back(xVal);
+            yAll.push_back(yVal);
+            xsecAll.push_back(xsecBin);
+
             fill = {xVal,hWidth->GetBinContent(xIndex,yIndex),yVal,xsecBin,xsecBin*accBin,accBin};
             outtuple->Fill(&fill[0]);
 
             cout << TString::Format("%.4f",xVal)<<"\t"<<TString::Format("%.4f",widthBin)<<"\t"<<TString::Format("%.4f",yVal)<<"\t"<<TString::Format("%.4f",xsecBin)<<"\t"<<TString::Format("%.4f",fidXsecBin)<<"\t"<<TString::Format("%.4f",accBin) << endl;
-
         }
-
-        if(yVal<0) continue;
-        else if(yVal<0.00001) yVal = 0.;
-
-        //For the TGraph2Ds
-        xAll.push_back(xVal);
-        yAll.push_back(yVal);
-        xsecAll.push_back(xsecBin);
-        
+    
         outfile->cd();
 
         TGraph* graphAcc     = new TGraph(xVec.size(),&xVec[0],&acc[0]);
@@ -151,6 +149,11 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     //Make TGraph2D versions of TMultiGraph outputs
     TGraph2D* g2Xsec = new TGraph2D("g2Xsec","g2Xsec",xAll.size(),&xAll[0],&yAll[0],&xsecAll[0]);
 
+    //A map of the signal theory points
+    TGraph* ptsMap = isFlippedScan ? new TGraph(xAll.size(),&yAll[0],&xAll[0]) : new TGraph(xAll.size(),&xAll[0],&yAll[0]);
+    ptsMap->SetName("signalGrid"); ptsMap->GetXaxis()->SetTitle("m_{Z'} [TeV]"); ptsMap->GetYaxis()->SetTitle("g_{l}");
+    ptsMap->SetLineWidth(0); ptsMap->SetMarkerStyle(5);
+
     outfile->cd();
 
     mgAcc->Write();
@@ -160,6 +163,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     outtuple->Write();
 
     g2Xsec->Write();
+    ptsMap->Write();
 
     outfile->Close();
 
