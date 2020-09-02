@@ -3,7 +3,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     TString medType  = medTypeString;  //"axial" or "vector"
     TString plotType = plotTypeString; //"massmass" or "couplingmass"
     bool isCouplingScan = (plotType=="couplingmass");
-    bool isFlippedScan  = true && isCouplingScan;
+    bool isFlippedScan  = false && isCouplingScan;
 
     TString infilename = "merged_DM_"+medType+"_ee_gDM_1p0";
     if(isCouplingScan) infilename += "_mDM_10p0";
@@ -20,7 +20,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
 
     TString xTitle = isFlippedScan ? "g_{l}" : "m_{Z'} [TeV]";
 
-    TString binning = isFlippedScan ? "(4000,0.00005,0.40005,5800,0.2005,6.0005)" : isCouplingScan ? "(5800,0.2005,6.0005,1000,0.0001,0.1001)" : "(5800,0.2005,6.0005,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
+    TString binning = isFlippedScan ? "(4000,0.00005,0.40005,5800,0.2005,6.0005)" : isCouplingScan ? "(5800,0.2005,6.0005,4000,0.00005,0.40005)" : "(5800,0.2005,6.0005,33,-0.025,1.625)";//"(350,2.,5.5,340,0,1.7)";
 
     //Make maps of y versus x with weight z
     cout << "Drawing the ntuple..." << endl;
@@ -60,7 +60,7 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     cout << "\n\n\n" << xVar << "\twidth\t" << yVar << "\txsec_truth\txsec_acc\tacc" << endl;
 
     //For TGraph2D outputs:
-    vector<double> xAll, yAll, xsecAll;
+    vector<double> xAll, yAll, accAll, fidXsecAll, xsecAll, widthAll;
 
     for(int yIndex=1; yIndex<=hTruth->GetNbinsY(); yIndex++)
     {
@@ -97,7 +97,10 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
             //For the TGraph2Ds
             xAll.push_back(xVal);
             yAll.push_back(yVal);
+            accAll.push_back(accBin);
             xsecAll.push_back(xsecBin);
+            fidXsecAll.push_back(fidXsecBin);
+            widthAll.push_back(widthBin);
 
             fill = {xVal,hWidth->GetBinContent(xIndex,yIndex),yVal,xsecBin,xsecBin*accBin,accBin};
             outtuple->Fill(&fill[0]);
@@ -105,6 +108,8 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
             cout << TString::Format("%.4f",xVal)<<"\t"<<TString::Format("%.4f",widthBin)<<"\t"<<TString::Format("%.4f",yVal)<<"\t"<<TString::Format("%.4f",xsecBin)<<"\t"<<TString::Format("%.4f",fidXsecBin)<<"\t"<<TString::Format("%.4f",accBin) << endl;
         }
     
+        if(xVec.size()==0) continue;
+
         outfile->cd();
 
         TGraph* graphAcc     = new TGraph(xVec.size(),&xVec[0],&acc[0]);
@@ -147,7 +152,10 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     }
 
     //Make TGraph2D versions of TMultiGraph outputs
-    TGraph2D* g2Xsec = new TGraph2D("g2Xsec","g2Xsec",xAll.size(),&xAll[0],&yAll[0],&xsecAll[0]);
+    TGraph2D* g2Acc     = new TGraph2D("g2Acc"    ,"g2Acc"     ,xAll.size(),&xAll[0],&yAll[0],&accAll[0]);
+    TGraph2D* g2Xsec    = new TGraph2D("g2Xsec"   ,"g2Xsec"    ,xAll.size(),&xAll[0],&yAll[0],&xsecAll[0]);
+    TGraph2D* g2FidXsec = new TGraph2D("g2FidXsec","g2FidXsec" ,xAll.size(),&xAll[0],&yAll[0],&fidXsecAll[0]);
+    TGraph2D* g2Width   = new TGraph2D("g2Width"  ,"g2Width"   ,xAll.size(),&xAll[0],&yAll[0],&widthAll[0]);
 
     //A map of the signal theory points
     TGraph* ptsMap = isFlippedScan ? new TGraph(xAll.size(),&yAll[0],&xAll[0]) : new TGraph(xAll.size(),&xAll[0],&yAll[0]);
@@ -162,7 +170,10 @@ void getDMCrossSectionGraphs(std::string medTypeString, std::string plotTypeStri
     mgWidth->Write();
     outtuple->Write();
 
+    g2Acc->Write();
     g2Xsec->Write();
+    g2FidXsec->Write();
+    g2Width->Write();
     ptsMap->Write();
 
     outfile->Close();
