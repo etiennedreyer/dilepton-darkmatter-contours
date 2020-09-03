@@ -1,7 +1,7 @@
 #include <TStyle.h>
 #include "TROOT.h"
 
-vector<double> GetCrossings(TGraph* walk, TGraph* hit, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool isFlippedScan, bool doWidthOffset);
+vector<double> Sequence(int steps, double min, double max, bool log);
 
 vector<double> GetCrossingsAlt(TGraph2D* xsecGraph, TGraph2D* widthGraph, double sliceVal, int nSteps, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool sliceX=false);
 
@@ -15,7 +15,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     TString CLType    = CLTypeString;    //"95" or "90"
     if(CLType=="") CLType="95";
     bool isCouplingScan = (plotType=="couplingmass" || plotType=="effcouplingmass");
-    bool isFlippedScan  = false && isCouplingScan;
+    bool isFlippedScan  = true && isCouplingScan;
 
     TString infilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
 
@@ -48,58 +48,42 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     vector<double> xVar_excl;        //The exclusion curve xVar = massZp for massmass, = g_l for couplingmass (isFlippedScan)
     vector<double> yVar_excl;        //The exclusion curve yVar = massDM for massmass, = g_l for couplingmass, = massZp for couplingmass (isFlippedScan), = sqrt(g_l * g_q) for eff(ective)couplingmass plots
     vector<double> crossingVals;     //Stores the crossing points of the xsec with the limit at each parameter value in the scan
-           double  paramVal = -999.;
 
     //Scan parameters
-    int nSlices = 200;
+    int nSlices = 5750;
+    int nPoints = 50000;
     double sliceMin = isFlippedScan ? xsecG2->GetXmin() : xsecG2->GetYmin();
     double sliceMax = isFlippedScan ? xsecG2->GetXmax() : xsecG2->GetYmax();
 
+    vector<double> slices = Sequence(nSlices,sliceMin,sliceMax,false);
+
     //Loop over xsec graphs
-    for(double sliceVal = sliceMin; sliceVal <= sliceMax; sliceVal += (sliceMax-sliceMin)/nSlices)
+    for(int i=0; i<slices.size(); i++)
     {
-        bool lastOne = (sliceVal + (sliceMax-sliceMin)/nSlices > sliceMax);
-        /*
-        if(((TGraph*)(xsecMg->GetListOfGraphs()->At(i)))->GetN()<1)
-        {
-            cout << "graph "  << ((TGraph*)(xsecMg->GetListOfGraphs()->At(i)))->GetName() << " is empty!" << endl;
-            continue;
-        }*/
-
-        //TGraph* xsecGraph = (TGraph*)(xsecMg->GetListOfGraphs()->At(i));
-        //TGraph* widthGraph = (TGraph*)(widthMg->GetListOfGraphs()->At(i));
-
-        //paramVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
-
-        TString extension = sliceVal==sliceMin ? ".pdf(" : lastOne ? ".pdf)" : ".pdf";   //For printing sanity check plots
+        TString extension = i==0 ? ".pdf(" : i+1==slices.size() ? ".pdf)" : i%100 == 0 ? ".pdf" : "";   //For printing sanity check plots
 
         //Get the Zp masses corresponding to xsec-limit crossings
-        //crossingVals = GetCrossings(xsecGraph, widthGraph, medType, limitType, CLType, extension, isCouplingScan, isFlippedScan, doWidthOffset);
-        crossingVals = GetCrossingsAlt(xsecG2, widthG2, sliceVal, 5000, medType, limitType, CLType, extension, isCouplingScan, isFlippedScan);
+        crossingVals = GetCrossingsAlt(xsecG2, widthG2, slices[i], nPoints, medType, limitType, CLType, extension, isCouplingScan, isFlippedScan);
 
-        /*if(paramVal < 0.)
+        if(isCouplingScan && crossingVals.size()==0)
         {
-            cout << "No parameter value found! Skipping this graph..." << endl;
-        }
-        else*/ if(isCouplingScan && crossingVals.size()==0)
-        {
-            cout << "No crossings found! You're probably below the edge of what can be covered by the limits; skipping this graph..." << endl;
+            cout << "No crossings found for slice = " << slices[i] << "! You're probably below the edge of what can be covered by the limits; skipping this graph..." << endl;
         }
         else
         {
             //Append this row of points to top of exclusion curve
-            for(int i=0; i<crossingVals.size(); i++)
+            for(int j=0; j<crossingVals.size(); j++)
             {
-                /*if(!isFlippedScan)
-                {*/
-                    xVar_excl.push_back(crossingVals[i]);
-                    yVar_excl.push_back(paramVal);
-                /*}
+                if(!isFlippedScan)
+                {
+                    xVar_excl.push_back(crossingVals[j]);
+                    yVar_excl.push_back(slices[i]);
+                }
                 else
                 {
-                    xVar_excl.push_back(paramVal);
-                    yVar_excl.push_back(crossingVals[i]);
-                }*/             
+                    xVar_excl.push_back(slices[i]);
+                    yVar_excl.push_back(crossingVals[j]);
+                }
             }
         }
     }
@@ -156,129 +140,29 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     exit(0);
 }
 
-vector<double> GetCrossings(TGraph* xsecGraph, TGraph* widthGraph, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool isFlippedScan, bool doWidthOffset)
+vector<double> Sequence(int steps, double min, double max, bool log)
 {
-    ////////WARNING FOR DEBUGGING PURPOSES ONLY!///////
-    double percentWidthOffset = !doWidthOffset ? 0 : medType=="axial" ? -7. : medType=="vector" ? 1 : 0;
-    ///////////////////////////////////////////////////
+    vector<double> seq = {min};
 
-    double paramVal   = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
-    TString paramName = isFlippedScan ? "m_{Z'}" : isCouplingScan ? "g_l" : "m_{#chi}";
-    TString paramUnit = isFlippedScan || !isCouplingScan ? "TeV" : "";
-
-    vector<double> limitVecX;
-    vector<double> limitVecY;
-    vector<double> diffVecY;
-    vector<double> crossVecX;
-    vector<double> crossVecY;
-
-    //Fetch the TGraph2D storing limit information
-    TFile* mapFile = new TFile("data/LimitInterpolator_CL"+CLType+".root","read");
-    if(!mapFile)
+    if(!log)
     {
-        cout << "file data/LimitInterpolator_CL"+CLType+".root does not exist!" << endl;
-        exit(0);
-    }
-
-    TGraph2D* map = (TGraph2D*)mapFile->Get("limitMap_ll_inclSyst_"+limitType);//->Clone();
-
-    double delta = 999.;
-    double dy = 999;
-
-    double xMin = xsecGraph->GetX()[0];
-    double xMax = xsecGraph->GetX()[xsecGraph->GetN()-1];
-    int nSteps  = 50000.;
-
-    //Create a smoothly-sampled curve from the interpolated xsec limits
-    for(double x=xMin; x<=xMax; x+=((xMax-xMin)/nSteps))
-    {
-        double y = xsecGraph->Eval(x);
-        double mass = isFlippedScan ? paramVal : x;
-
-        double limit = map->Interpolate(1000.*mass, !doWidthOffset ? widthGraph->Eval(x) : widthGraph->Eval(x)*(1+percentWidthOffset/100.));
-        if(limit<1e-6) cout << "Limit interpolation failed!" << endl;
-        limitVecX.push_back(x);
-        limitVecY.push_back(limit);
-
-        diffVecY.push_back(y - limit);
-    }
-
-    TGraph* limitGraph = new TGraph(limitVecX.size(),&limitVecX[0],&limitVecY[0]);
-    limitGraph->SetLineColor(kRed);
-    limitGraph->SetTitle("Obs dilepton limit, 139 fb^{-1}");
-
-    TGraph* diffGraph = new TGraph(limitVecX.size(),&limitVecX[0],&diffVecY[0]);
-    diffGraph->SetLineColor(kBlack);
-    diffGraph->SetTitle("DM xsec - obs limit");
-
-    //Extract intersections of DM xsec with limit
-    for(int i=0; i < diffGraph->GetN() - 1; i++)
-    {
-        //Difference flips sign
-        bool isupcross = (diffGraph->GetY()[i] > 0) && (diffGraph->GetY()[i+1] < 0);
-        bool isdncross = (diffGraph->GetY()[i] < 0) && (diffGraph->GetY()[i+1] > 0);
-
-        if(isupcross || isdncross)
+        double step = (max-min)/steps;
+        for(int i = 1; i < steps+1; i++)
         {
-            //Push back coords of crossing point
-            double crossingX = (diffGraph->GetX()[i]  + diffGraph->GetX()[i+1] )/2.;
-            double crossingY = limitGraph->Eval(crossingX);
-
-            crossVecX.push_back(crossingX);
-            crossVecY.push_back(crossingY);
-
-            TString xVarName = isFlippedScan ? "coupling" : "massZp";
-            TString yVarName = isFlippedScan ? "massZp"   : isCouplingScan ? "coupling" : "massDM";
-            cout << "Found crossing at (" << xVarName << "," << yVarName << ",xsec) = (" <<  crossingX << ", " << paramVal << ", " << crossingY << ") with delta = " << diffGraph->Eval(crossingX) << endl;
+            seq.push_back(min + i*step);
         }
-    }
-
-    //Sanity-checking plots!//
-    TGraph* crossingGraph = new TGraph(crossVecX.size(),&crossVecX[0],&crossVecY[0]);
-    crossingGraph->SetMarkerStyle(29);
-    crossingGraph->SetMarkerSize(1.);
-    crossingGraph->SetMarkerColor(kGreen);
-    TString tag = xsecGraph->GetName();
-    TCanvas* c = new TCanvas("can_"+tag,"can_"+tag,800,600);
-    //gPad->SetLogy();
-    //xsecGraph->Draw("ALP");
-    xsecGraph->SetLineWidth(1.);
-    xsecGraph->SetLineColor(kBlack);
-    xsecGraph->SetMarkerStyle(20);
-    xsecGraph->SetMarkerSize(0.5);
-    xsecGraph->SetTitle(medType + " Z'_{DM} (" + paramName + " = " + TString::Format("%.4f",paramVal) + " " + paramUnit + ")");
-    if(!isCouplingScan)
-    {
-        xsecGraph->GetXaxis()->SetLimits(medType=="axial" ? 3 : 0.3 ,medType=="axial" ? 4.5 : 2.5);
-        xsecGraph->GetHistogram()->SetMinimum(0.01);
-        xsecGraph->GetHistogram()->SetMaximum(medType=="axial" ? 0.1 : 5);
-        xsecGraph->GetYaxis()->SetRangeUser(0.01,medType=="axial" ? 0.1 : 5);
-        //xsecGraph->GetYaxis()->SetRangeUser(0.01,10.);
     }
     else
     {
-        xsecGraph->GetYaxis()->SetRangeUser(0.01,10);
-        gPad->SetLogy();
+        double  min_log = TMath::Log10(min);
+        double  max_log = TMath::Log10(max);
+        double step_log = (max_log - min_log)/steps;
+        for(int i = 1; i < steps+1; i++)
+        {
+            seq.push_back(TMath::Power(10, min_log + i*step_log));
+        }
     }
-    TLegend l(0.5,0.6,0.85,0.85);
-    l.SetLineWidth(0);
-    l.AddEntry(xsecGraph,xsecGraph->GetTitle());
-    l.AddEntry(limitGraph);
-    xsecGraph->SetTitle("");
-    xsecGraph->Draw("ALP");
-    limitGraph->Draw("L same");
-    crossingGraph->Draw("same P");
-    l.Draw("same");
-    //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
-    if(!doWidthOffset) c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
-    //c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+"_mDM_"+massDM+".root","root");
-    //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
-    //////////////////////////
-
-    //cout << "Could NOT find crossing for " << xsecGraph->GetName() << "!" << endl;
-
-    mapFile->Close();
-    return crossVecX;
+    return seq;
 }
 
 vector<double> GetCrossingsAlt(TGraph2D* xsecG2, TGraph2D* widthG2, double sliceVal, int nSteps, TString medType, TString limitType, TString CLType, TString extension, bool isCouplingScan, bool sliceX)
@@ -402,7 +286,7 @@ vector<double> GetCrossingsAlt(TGraph2D* xsecG2, TGraph2D* widthG2, double slice
     crossingGraph->Draw("same P");
     l.Draw("same");
     //if(medType=="vector") extension = TString(xsecGraph->GetName()).Contains("0p05") ? ".pdf(" : TString(xsecGraph->GetName()).Contains("1p60") ? ".pdf)" : ".pdf";
-    c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
+    if(extension!="") c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+extension,"pdf");
     //c->Print("output/can_graphFidXsec_sanityCheck_"+medType+"_"+limitType+"_CL"+CLType+"_mDM_"+massDM+".root","root");
     //c->Print("can_graphFidXsec_sanityCheck_"+TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p","."))+".root","root");
     //////////////////////////
