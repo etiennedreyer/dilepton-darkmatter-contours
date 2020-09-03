@@ -15,7 +15,7 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     TString CLType    = CLTypeString;    //"95" or "90"
     if(CLType=="") CLType="95";
     bool isCouplingScan = (plotType=="couplingmass" || plotType=="effcouplingmass");
-    bool isFlippedScan  = true && isCouplingScan;
+    bool isFlippedScan  = false && isCouplingScan;
 
     TString infilename = "DMCrossSectionGraphs_"+medType+"_"+plotType;
 
@@ -50,31 +50,38 @@ void getDMExclusionCurve(std::string medTypeString, std::string plotTypeString, 
     vector<double> crossingVals;     //Stores the crossing points of the xsec with the limit at each parameter value in the scan
            double  paramVal = -999.;
 
+    //Scan parameters
+    int nSlices = 200;
+    double sliceMin = isFlippedScan ? xsecG2->GetXmin() : xsecG2->GetYmin();
+    double sliceMax = isFlippedScan ? xsecG2->GetXmax() : xsecG2->GetYmax();
+
     //Loop over xsec graphs
-    for(int i=0; i<xsecMg->GetListOfGraphs()->GetEntries(); i++)
+    for(double sliceVal = sliceMin; sliceVal <= sliceMax; sliceVal += (sliceMax-sliceMin)/nSlices)
     {
+        bool lastOne = (sliceVal + (sliceMax-sliceMin)/nSlices > sliceMax);
+        /*
         if(((TGraph*)(xsecMg->GetListOfGraphs()->At(i)))->GetN()<1)
         {
             cout << "graph "  << ((TGraph*)(xsecMg->GetListOfGraphs()->At(i)))->GetName() << " is empty!" << endl;
             continue;
-        }
+        }*/
 
-        TGraph* xsecGraph = (TGraph*)(xsecMg->GetListOfGraphs()->At(i));
-        TGraph* widthGraph = (TGraph*)(widthMg->GetListOfGraphs()->At(i));
+        //TGraph* xsecGraph = (TGraph*)(xsecMg->GetListOfGraphs()->At(i));
+        //TGraph* widthGraph = (TGraph*)(widthMg->GetListOfGraphs()->At(i));
 
-        paramVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
+        //paramVal = TString(TString(xsecGraph->GetName()).ReplaceAll("graphFidXsec_","").ReplaceAll("p",".")).Atof();
 
-        TString extension = i==0 ? ".pdf(" : i+1==xsecMg->GetListOfGraphs()->GetEntries() ? ".pdf)" : ".pdf";            //For printing sanity check plots
+        TString extension = sliceVal==sliceMin ? ".pdf(" : lastOne ? ".pdf)" : ".pdf";   //For printing sanity check plots
 
         //Get the Zp masses corresponding to xsec-limit crossings
         //crossingVals = GetCrossings(xsecGraph, widthGraph, medType, limitType, CLType, extension, isCouplingScan, isFlippedScan, doWidthOffset);
-        crossingVals = GetCrossingsAlt(xsecG2, widthG2, paramVal, 50000, medType, limitType, CLType, extension, isCouplingScan, false);
+        crossingVals = GetCrossingsAlt(xsecG2, widthG2, sliceVal, 5000, medType, limitType, CLType, extension, isCouplingScan, isFlippedScan);
 
-        if(paramVal < 0.)
+        /*if(paramVal < 0.)
         {
             cout << "No parameter value found! Skipping this graph..." << endl;
         }
-        else if(isCouplingScan && crossingVals.size()==0)
+        else*/ if(isCouplingScan && crossingVals.size()==0)
         {
             cout << "No crossings found! You're probably below the edge of what can be covered by the limits; skipping this graph..." << endl;
         }
