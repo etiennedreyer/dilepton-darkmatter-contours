@@ -1,0 +1,45 @@
+import model /scratch/edreyer/MG_output/relic_couplingmass_A2_27/DMsimp_s_spin1_27
+define darkmatter xd
+generate relic_density
+output /scratch/edreyer/MG_output/relic_couplingmass_A2_27
+launch
+
+#Dark matter, mediator masses, couplings
+set MXd 10000
+set MY1 scan:[y*50 for y in range(4,100)]
+set gVXd 0.0
+set gAXd 1.0
+
+#Vector couplings to quarks:
+set gVd11 0.0
+set gVd22 0.0
+set gVd33 0.0
+set gVu11 0.0
+set gVu22 0.0
+set gVu33 0.0
+
+#Vector couplings to leptons:
+set gVl11 0.0
+set gVl22 0.0
+set gVl33 0.0
+
+#Axial-vector couplings to quarks:
+set gAd11 0.1
+set gAd22 0.1
+set gAd33 0.1
+set gAu11 0.1
+set gAu22 0.1
+set gAu33 0.1
+
+#Axial-vector couplings to leptons:
+set gAl11 scan:[0.1]
+set gAl22 0.1
+set gAl33 0.1
+
+#Couplings to neutrinos:
+set gnu11 0.1
+set gnu22 0.1
+set gnu33 0.1
+
+#Width of mediator
+set WY1 AUTO
