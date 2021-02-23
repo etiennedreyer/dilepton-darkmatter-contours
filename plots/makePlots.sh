@@ -47,13 +47,20 @@ canvasclean="/afs/cern.ch/work/e/edreyer/public/canvascleaner/build/x86_64-cento
 #$canvasclean card_xsec_truth_vector.dat
 #$canvasclean card_xsec_acc_vector.dat
 
-#contours
+### exclusion contours ###
+
+#   mass-mass:
 $canvasclean card_contour_axial_massmass_obs_CL95.dat card_contour_axial_massmass_obs_CL95_low.dat
 $canvasclean card_contour_vector_massmass_obs_CL95.dat card_contour_vector_massmass_obs_CL95_low.dat
-$canvasclean card_contour_axial_couplingmass_obs_CL95.dat card_contour_axial_couplingmass_exp_CL95.dat
+$canvasclean card_contour_axial_massmass_exp_CL95.dat
+$canvasclean card_contour_vector_massmass_exp_CL95.dat
 
+#   mass-mass (expected):
 $canvasclean card_contour_axial_massmass_obs_CL90.dat card_contour_axial_massmass_obs_CL90_low.dat
 $canvasclean card_contour_vector_massmass_obs_CL90.dat card_contour_vector_massmass_obs_CL90_low.dat
+
+#   coupling-mass:
+$canvasclean card_contour_axial_couplingmass_obs_CL95.dat card_contour_axial_couplingmass_exp_CL95.dat
 $canvasclean card_contour_axial_couplingmass_obs_CL90.dat card_contour_axial_couplingmass_exp_CL90.dat
 
 #compare 90% and 95% contours (will overwrite CL90 contours above)

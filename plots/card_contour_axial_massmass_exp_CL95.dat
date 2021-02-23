@@ -1,0 +1,24 @@
+file: /afs/cern.ch/work/e/edreyer/public/dileptondmcontours/output/DMExclusionCurve_axial_massmass_exp_CL95.root
+name: upper_limit
+logy: 0
+title: Dilepton expected, 139 fb^{-1} (95% CL)
+titley: m_{#chi} [TeV]
+titlex: m_{Z'_{A}} [TeV]
+minx: 0
+maxx: 4.1
+miny: 0
+maxy: 1.6
+linecolor: 418
+linestyle: 1
+atlas: Work in Progress
+atlasx: 0.3
+latex: Axial-vector mediator, Dirac DM
+latexx: 0.3
+latexy: 0.75
+sublatex: g_{q}=0.1, g_{l}=0.1, g_{#chi}=1
+sublatexx: 0.3
+sublatexy: 0.68
+legendminx: 0.3
+legendmaxx: 0.6
+legendminy: 0.2
+legendmaxy: 0.4
