@@ -1,0 +1,22 @@
+file: /home/edreyer/project/edreyer/dileptondmcontours/output/DMCrossSectionGraphs_axial_couplingmass.root
+name: xsecTuple
+var: gl:mass
+title:
+titlex: m_{Z'} (axial) [TeV]
+titley: g_{l}
+minx: 0.2
+maxx: 6.0
+miny: 0.000009
+maxy: 0.5
+logy: 1
+logx: 1
+markerstyle: 5
+markersize: 1
+linewidth: 0
+drawoption: p
+latex: Axial-vector mediator, Dirac DM
+latexx: 0.19
+latexy: 0.75
+sublatex: g_{q}=0.1, g_{#chi}=1, m_{#chi}=10 TeV
+sublatexx: 0.19
+sublatexy: 0.68

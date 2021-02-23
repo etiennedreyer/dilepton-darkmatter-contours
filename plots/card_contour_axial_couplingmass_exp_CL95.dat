@@ -1,4 +1,4 @@
-file: /afs/cern.ch/user/e/edreyer/public/dileptondmcontours/output/DMExclusionCurve_axial_couplingmass_exp_CL95.root
+file: /home/edreyer/project/edreyer/dileptondmcontours/output/DMExclusionCurve_axial_couplingmass_exp_CL95.root
 name: upper_limit
 logy: 1
 logx: 1
@@ -9,9 +9,12 @@ title: Dilepton exp. limit, 139 fb^{-1} (95% CL)
 titley: g_{l}
 titlex: m_{Z'_{A}} [TeV]
 minx: 0.20
-maxx: 5.1
-miny: 0.0009
-maxy: 0.101
+#maxx: 5.1
+maxx: 6.1
+#miny: 0.00099
+miny: 0.001
+#maxy: 0.101
+maxy: 0.45
 linecolor: 418
 linestyle: 2
 atlas: Work in Progress

@@ -8,17 +8,17 @@ mkdir -p output
 plotType='massmass'
 medType='axial'
 
-root -l -b "scripts/getDMCrossSectionGraphs.C(\"${medType}\", \"${plotType}\")"
+#root -l -b "scripts/getDMCrossSectionGraphs.C(\"${medType}\", \"${plotType}\")"
 
 plotType='massmass'
 medType='vector'
 
-root -l -b "scripts/getDMCrossSectionGraphs.C(\"${medType}\", \"${plotType}\")"
+#root -l -b "scripts/getDMCrossSectionGraphs.C(\"${medType}\", \"${plotType}\")"
 
 plotType='couplingmass'
 medType='axial'
 
-root -l -b "scripts/getDMCrossSectionGraphs.C(\"${medType}\", \"${plotType}\")"
+#root -l -b "scripts/getDMCrossSectionGraphs.C(\"${medType}\", \"${plotType}\")"
 
 
 ###############
@@ -29,16 +29,16 @@ medType='axial'
 plotType='massmass'
 limitType='obs'
 
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
 
 medType='vector'
 
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
 
 #Vertically extend points at 1.6 TeV --> 2.0 TeV by hand
-root -l -b "scripts/extendY.C"
+#root -l -b "scripts/extendY.C"
 
 
 ###################
@@ -49,13 +49,13 @@ medType='axial'
 plotType='couplingmass'
 limitType='obs'
 
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
 
 limitType='exp'
 
 root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
 
 
 ######################
@@ -66,10 +66,10 @@ medType='axial'
 plotType='effcouplingmass'
 limitType='obs'
 
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
 
 limitType='exp'
 
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
-root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"95\")"
+#root -l -b "scripts/getDMExclusionCurve.C(\"${medType}\", \"${plotType}\", \"${limitType}\", \"90\")"

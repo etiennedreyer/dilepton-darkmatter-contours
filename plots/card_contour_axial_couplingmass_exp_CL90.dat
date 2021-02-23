@@ -1,4 +1,4 @@
-file: /afs/cern.ch/user/e/edreyer/public/dileptondmcontours/output/DMExclusionCurve_axial_couplingmass_exp_CL90.root
+file: /home/edreyer/project/edreyer/dileptondmcontours/output/DMExclusionCurve_axial_couplingmass_exp_CL90.root
 name: upper_limit
 logy: 1
 logx: 1

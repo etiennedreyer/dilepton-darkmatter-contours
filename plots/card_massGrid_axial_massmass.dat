@@ -1,0 +1,14 @@
+file: /Users/Ets/Documents/Stelzer/Dilepton/DarkMatter/DM_axial_ee_gDM_1p0/makeAccEffGraphs_axial.root
+name: xsecTuple
+var: massDM:mass
+title:
+titlex: m_{Z'} (axial) [TeV]
+titley: m_{#chi} [TeV]
+minx: 2.5
+maxx: 4.5
+miny: -0.1
+maxy: 1.7
+markerstyle: 5
+markersize: 1
+linewidth: 0
+drawoption: p
